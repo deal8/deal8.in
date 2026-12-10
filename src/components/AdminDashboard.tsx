@@ -131,6 +131,9 @@ export function AdminDashboard({
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [dealSearch, setDealSearch] = useState("");
+  const [dealStatusFilter, setDealStatusFilter] = useState<"all" | DealStatus>(
+    "all"
+  );
 
   const [showDealForm, setShowDealForm] = useState(false);
   const [dealForm, setDealForm] = useState(EMPTY_DEAL_FORM);
@@ -656,11 +659,14 @@ export function AdminDashboard({
     );
   }
 
-  const filteredDeals = deals.filter((d) =>
-    `${d.title} ${d.primaryStore} ${d.category}`
+  const filteredDeals = deals.filter((d) => {
+    if (dealStatusFilter !== "all" && d.status !== dealStatusFilter) {
+      return false;
+    }
+    return `${d.title} ${d.primaryStore} ${d.category}`
       .toLowerCase()
-      .includes(dealSearch.toLowerCase())
-  );
+      .includes(dealSearch.toLowerCase());
+  });
 
   const openReports = (analytics?.reports || []).filter((r) => !r.resolved);
   const liveDiscountPreview = calculateDiscount(
@@ -917,13 +923,27 @@ export function AdminDashboard({
         {tab === "deals" && (
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <input
-                type="search"
-                value={dealSearch}
-                onChange={(e) => setDealSearch(e.target.value)}
-                placeholder="Filter deals by title, store, category..."
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm w-full sm:w-80 outline-none focus:border-orange-400"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  value={dealSearch}
+                  onChange={(e) => setDealSearch(e.target.value)}
+                  placeholder="Filter deals by title, store, category..."
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm w-full sm:w-72 outline-none focus:border-orange-400"
+                />
+                <select
+                  value={dealStatusFilter}
+                  onChange={(e) =>
+                    setDealStatusFilter(e.target.value as "all" | DealStatus)
+                  }
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700 outline-none"
+                >
+                  <option value="all">All Status</option>
+                  <option value="active">Active Only</option>
+                  <option value="out_of_stock">Out of Stock</option>
+                  <option value="expired">Expired</option>
+                </select>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -1046,9 +1066,20 @@ export function AdminDashboard({
                         <p className="font-semibold text-slate-900 truncate">
                           {deal.title}
                         </p>
-                        <p className="text-xs text-slate-400 font-mono">
-                          /go/{deal.slug}
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/go/${deal.slug}?src=reels`;
+                            navigator.clipboard.writeText(url);
+                            setTgToast(`✓ Copied ${url}`);
+                            setTimeout(() => setTgToast(""), 2500);
+                          }}
+                          title="Copy Reels/Bio tracking link"
+                          className="text-xs text-slate-400 hover:text-orange-600 font-mono inline-flex items-center gap-1 transition"
+                        >
+                          <span>/go/{deal.slug}</span>
+                          <Copy className="w-3 h-3" />
+                        </button>
                       </td>
                       <td className="px-4 py-3">
                         <StoreBadge store={deal.primaryStore} />
