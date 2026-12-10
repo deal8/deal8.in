@@ -1,0 +1,293 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  Flag,
+  MousePointerClick,
+  Share2,
+  Sparkles,
+} from "lucide-react";
+import { Deal } from "@/lib/types";
+import { formatINR, formatRelativeTime } from "@/lib/affiliate";
+import { computeDealScore } from "@/lib/intelligence";
+import { StoreBadge } from "./StoreBadge";
+import { DealCard } from "./DealCard";
+import { DealModal } from "./DealModal";
+
+interface DealDetailClientProps {
+  deal: Deal;
+  relatedDeals: Deal[];
+}
+
+export function DealDetailClient({
+  deal,
+  relatedDeals,
+}: DealDetailClientProps) {
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedPage, setCopiedPage] = useState(false);
+  const [reportReason, setReportReason] = useState<
+    "Expired" | "Price Changed" | "Out of Stock" | "Broken Link"
+  >("Expired");
+  const [reportSent, setReportSent] = useState(false);
+  const [modalDeal, setModalDeal] = useState<Deal | null>(null);
+
+  const dealScore = computeDealScore(deal);
+  const savings = Math.max(0, deal.originalPrice - deal.dealPrice);
+
+  const copyCoupon = async () => {
+    if (!deal.couponCode) return;
+    await navigator.clipboard.writeText(deal.couponCode);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  };
+
+  const sharePage = async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    setCopiedPage(true);
+    setTimeout(() => setCopiedPage(false), 2000);
+  };
+
+  const submitReport = async () => {
+    const res = await fetch(`/api/deals/${deal.id}/report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: reportReason }),
+    });
+    if (res.ok) setReportSent(true);
+  };
+
+  return (
+    <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-10">
+      <div className="flex items-center justify-between gap-4">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to All Deals
+        </Link>
+        <span className="text-xs text-slate-400">
+          {deal.category} • {deal.primaryStore}
+        </span>
+      </div>
+
+      <section className="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 sm:p-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-5">
+            <div className="relative aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
+              <img
+                src={deal.imageUrl}
+                alt={deal.title}
+                className="w-full h-full object-cover"
+              />
+              {deal.discountPercent > 0 && (
+                <span className="absolute top-4 left-4 px-3 py-1 rounded-xl bg-emerald-600 text-white text-sm font-extrabold shadow-sm">
+                  {deal.discountPercent}% OFF
+                </span>
+              )}
+              <span
+                className={`absolute bottom-4 left-4 inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-bold shadow-sm ${dealScore.colorClass}`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Deal Score: {dealScore.score}/100 ({dealScore.label})
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 flex flex-col">
+            <div className="flex flex-wrap items-center gap-2.5 mb-3">
+              <StoreBadge store={deal.primaryStore} />
+              {deal.badge && (
+                <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">
+                  {deal.badge}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                <Clock className="w-3.5 h-3.5" />
+                Verified {formatRelativeTime(deal.updatedAt)}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-slate-500 ml-auto">
+                <MousePointerClick className="w-3.5 h-3.5" />
+                {deal.clicks} shoppers grabbed
+              </span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight mb-3">
+              {deal.title}
+            </h1>
+            <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-5">
+              {deal.description}
+            </p>
+
+            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 mb-5">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="text-3xl sm:text-4xl font-extrabold text-slate-900">
+                  {formatINR(deal.dealPrice)}
+                </span>
+                {deal.originalPrice > deal.dealPrice && (
+                  <span className="text-base text-slate-400 line-through">
+                    MRP {formatINR(deal.originalPrice)}
+                  </span>
+                )}
+                {savings > 0 && (
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">
+                    You Save {formatINR(savings)}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                Live price on {deal.primaryStore} may vary. Click below to
+                verify final checkout price.
+              </p>
+            </div>
+
+            {deal.couponCode && (
+              <button
+                type="button"
+                onClick={copyCoupon}
+                className="mb-5 inline-flex items-center justify-between gap-4 px-4 py-3 rounded-xl bg-amber-50 border border-dashed border-amber-300 text-amber-900 text-sm font-medium hover:bg-amber-100 transition w-full sm:w-fit"
+              >
+                <span>
+                  Apply Coupon:{" "}
+                  <strong className="font-mono">{deal.couponCode}</strong>
+                </span>
+                {copiedCode ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-700 text-xs font-bold">
+                    <Check className="w-4 h-4" /> Copied
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                    <Copy className="w-3.5 h-3.5" /> Copy Code
+                  </span>
+                )}
+              </button>
+            )}
+
+            <div className="flex flex-wrap gap-3 mb-6">
+              <a
+                href={`/go/${deal.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm sm:text-base font-bold transition shadow-sm"
+              >
+                <span>Grab Deal on {deal.primaryStore}</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+
+              {deal.fallbackStore && deal.fallbackUrl && (
+                <a
+                  href={`/go/${deal.slug}?store=fallback`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl border border-slate-300 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition"
+                >
+                  Compare on {deal.fallbackStore}
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={sharePage}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-medium transition"
+              >
+                {copiedPage ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    <span className="text-xs font-bold text-emerald-700">
+                      Copied
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-4 h-4" />
+                    <span className="text-xs font-semibold">Share</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {deal.highlights.length > 0 && (
+              <div className="space-y-2 mb-6">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Key Highlights
+                </h2>
+                <ul className="space-y-2">
+                  {deal.highlights.map((h, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-2 text-sm text-slate-700"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-auto pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-slate-400">
+                Affiliate link • Zero extra cost to you
+              </span>
+              {reportSent ? (
+                <span className="text-xs font-semibold text-emerald-700">
+                  ✓ Issue reported — thank you!
+                </span>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <select
+                    value={reportReason}
+                    onChange={(e) =>
+                      setReportReason(e.target.value as typeof reportReason)
+                    }
+                    className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700"
+                  >
+                    <option value="Expired">Expired</option>
+                    <option value="Price Changed">Price Changed</option>
+                    <option value="Out of Stock">Out of Stock</option>
+                    <option value="Broken Link">Broken Link</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={submitReport}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition"
+                  >
+                    <Flag className="w-3 h-3" />
+                    Report
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {relatedDeals.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-extrabold text-slate-900">
+            Similar Deals You Might Like
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {relatedDeals.map((d) => (
+              <DealCard
+                key={d.id}
+                deal={d}
+                onOpenDetails={(item) => setModalDeal(item)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <DealModal deal={modalDeal} onClose={() => setModalDeal(null)} />
+    </main>
+  );
+}

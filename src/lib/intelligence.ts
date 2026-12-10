@@ -1,0 +1,485 @@
+import { CategoryName, Deal, StoreName } from "./types";
+import { formatINR } from "./affiliate";
+
+export interface DealScoreResult {
+  score: number;
+  label: "Steal" | "Great" | "Good" | "Fair";
+  colorClass: string;
+}
+
+/**
+ * Algorithmic 0-100 Deal Worthiness Score based on discount, popularity,
+ * freshness, and community report health.
+ */
+export function computeDealScore(deal: Deal): DealScoreResult {
+  if (deal.status === "expired") {
+    return {
+      score: 0,
+      label: "Fair",
+      colorClass: "bg-slate-200 text-slate-600",
+    };
+  }
+
+  let score = 45;
+  // Discount weight (up to +35)
+  score += Math.min(35, Math.round(deal.discountPercent * 0.55));
+  // Popularity weight (up to +12)
+  score += Math.min(12, Math.round(Math.log10((deal.clicks || 0) + 1) * 4.5));
+  // Multi-store fallback bonus (+4)
+  if (deal.fallbackUrl) score += 4;
+  // Coupon bonus (+3)
+  if (deal.couponCode) score += 3;
+  // Freshness bonus (within 24h = +4)
+  const ageHours =
+    (Date.now() - new Date(deal.updatedAt).getTime()) / (1000 * 3600);
+  if (ageHours <= 24) score += 4;
+  // Penalty for unresolved/frequent reports
+  score -= Math.min(25, (deal.reportCount || 0) * 8);
+
+  const clamped = Math.max(10, Math.min(99, score));
+  if (clamped >= 85) {
+    return {
+      score: clamped,
+      label: "Steal",
+      colorClass: "bg-emerald-600 text-white",
+    };
+  }
+  if (clamped >= 72) {
+    return {
+      score: clamped,
+      label: "Great",
+      colorClass: "bg-indigo-600 text-white",
+    };
+  }
+  if (clamped >= 58) {
+    return {
+      score: clamped,
+      label: "Good",
+      colorClass: "bg-amber-500 text-white",
+    };
+  }
+  return {
+    score: clamped,
+    label: "Fair",
+    colorClass: "bg-slate-600 text-white",
+  };
+}
+
+export interface FinderRecommendation {
+  deal: Deal;
+  score: DealScoreResult;
+  reason: string;
+}
+
+const STOP_WORDS = new Set([
+  "best",
+  "under",
+  "below",
+  "for",
+  "with",
+  "the",
+  "and",
+  "top",
+  "good",
+  "cheap",
+  "budget",
+  "rs",
+  "inr",
+  "price",
+  "buy",
+  "need",
+  "want",
+  "find",
+  "me",
+  "in",
+  "on",
+  "to",
+]);
+
+/**
+ * Natural-language shopping finder: extracts budget ceiling, store preference,
+ * and intent keywords to rank the best matching active deals.
+ */
+export async function smartDealFinder(
+  query: string,
+  deals: Deal[]
+): Promise<{
+  summary: string;
+  recommendations: FinderRecommendation[];
+  parsedBudget: number | null;
+}> {
+  const activeDeals = deals.filter((d) => d.status === "active");
+  const normalized = query.toLowerCase().trim();
+
+  // Extract budget like "under 1500", "below ₹999", "within 2000"
+  const budgetMatch = normalized.match(
+    /(?:under|below|within|less than|max|upto|₹|rs\.?)\s*(\d{2,6})/i
+  );
+  const parsedBudget = budgetMatch ? Number(budgetMatch[1]) : null;
+
+  const tokens = normalized
+    .replace(/[₹,?!.]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t) && !/^\d+$/.test(t));
+
+  const scored = activeDeals
+    .map((deal) => {
+      let matchPoints = 0;
+      const hay =
+        `${deal.title} ${deal.description} ${deal.category} ${deal.primaryStore} ${deal.highlights.join(" ")} ${deal.collections.join(" ")}`.toLowerCase();
+
+      for (const token of tokens) {
+        if (hay.includes(token)) matchPoints += 20;
+      }
+
+      // Intent synonyms
+      if (
+        (normalized.includes("gym") || normalized.includes("workout")) &&
+        (hay.includes("fitness") ||
+          hay.includes("blender") ||
+          hay.includes("earbuds") ||
+          hay.includes("gripper"))
+      ) {
+        matchPoints += 18;
+      }
+      if (
+        (normalized.includes("office") ||
+          normalized.includes("wfh") ||
+          normalized.includes("coding") ||
+          normalized.includes("laptop")) &&
+        (hay.includes("desk") ||
+          hay.includes("charger") ||
+          hay.includes("monitor") ||
+          hay.includes("wfh"))
+      ) {
+        matchPoints += 18;
+      }
+      if (
+        (normalized.includes("gift") || normalized.includes("college")) &&
+        deal.dealPrice <= 1500
+      ) {
+        matchPoints += 8;
+      }
+
+      if (parsedBudget !== null) {
+        if (deal.dealPrice <= parsedBudget) {
+          matchPoints += 25;
+        } else {
+          matchPoints -= 40;
+        }
+      }
+
+      const dealScore = computeDealScore(deal);
+      const totalRank = matchPoints + dealScore.score * 0.4;
+
+      return { deal, dealScore, matchPoints, totalRank };
+    })
+    .filter((item) =>
+      parsedBudget !== null ? item.deal.dealPrice <= parsedBudget * 1.15 : true
+    )
+    .sort((a, b) => b.totalRank - a.totalRank);
+
+  const top = scored.slice(0, 3);
+
+  // Optional Gemini enhancement when GEMINI_API_KEY is configured
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey && top.length > 0) {
+    try {
+      const prompt = `User query: "${query}".
+Pick and explain concisely (1 short sentence per item) why these deals fit:
+${top
+  .map(
+    (t, i) =>
+      `${i + 1}. ${t.deal.title} at ₹${t.deal.dealPrice} (${t.deal.discountPercent}% off on ${t.deal.primaryStore})`
+  )
+  .join("\n")}
+Return JSON: {"summary": "...", "reasons": ["...", "...", "..."]}`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+          signal: AbortSignal.timeout(5000),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          const parsed = JSON.parse(text);
+          return {
+            summary:
+              parsed.summary ||
+              `Top ${top.length} verified picks matching "${query}"`,
+            parsedBudget,
+            recommendations: top.map((item, idx) => ({
+              deal: item.deal,
+              score: item.dealScore,
+              reason:
+                parsed.reasons?.[idx] ||
+                `${item.deal.discountPercent}% off (${formatINR(item.deal.dealPrice)}) with Deal Score ${item.dealScore.score}/100 on ${item.deal.primaryStore}.`,
+            })),
+          };
+        }
+      }
+    } catch {
+      // Fall back cleanly to deterministic reasoning
+    }
+  }
+
+  const recommendations: FinderRecommendation[] = top.map((item) => {
+    const parts: string[] = [];
+    if (parsedBudget && item.deal.dealPrice <= parsedBudget) {
+      parts.push(`Fits within your ${formatINR(parsedBudget)} budget`);
+    }
+    parts.push(`${item.deal.discountPercent}% off MRP on ${item.deal.primaryStore}`);
+    if (item.deal.couponCode) {
+      parts.push(`extra savings with code ${item.deal.couponCode}`);
+    }
+    parts.push(`Deal Score ${item.dealScore.score}/100`);
+
+    return {
+      deal: item.deal,
+      score: item.dealScore,
+      reason: parts.join(" • "),
+    };
+  });
+
+  const summary =
+    recommendations.length > 0
+      ? `Found ${recommendations.length} top-rated ${
+          parsedBudget ? `deals around ${formatINR(parsedBudget)}` : "verified deals"
+        } for "${query}".`
+      : `No exact match under your criteria — try increasing the budget or browsing all deals below.`;
+
+  return { summary, recommendations, parsedBudget };
+}
+
+export function detectStoreFromUrl(rawUrl: string): StoreName {
+  const lower = rawUrl.toLowerCase();
+  if (lower.includes("amazon.") || lower.includes("amzn.")) return "Amazon";
+  if (lower.includes("flipkart.") || lower.includes("fkrt.")) return "Flipkart";
+  if (lower.includes("myntra.")) return "Myntra";
+  if (lower.includes("ajio.")) return "Ajio";
+  if (lower.includes("nykaa.")) return "Nykaa";
+  return "D2C";
+}
+
+export function detectCategoryFromText(text: string): CategoryName {
+  const lower = text.toLowerCase();
+  if (
+    lower.includes("earbud") ||
+    lower.includes("headphone") ||
+    lower.includes("speaker") ||
+    lower.includes("anc")
+  ) {
+    return "Audio";
+  }
+  if (
+    lower.includes("sneaker") ||
+    lower.includes("shirt") ||
+    lower.includes("jeans") ||
+    lower.includes("shoe") ||
+    lower.includes("jacket")
+  ) {
+    return "Fashion";
+  }
+  if (
+    lower.includes("serum") ||
+    lower.includes("face") ||
+    lower.includes("sunscreen") ||
+    lower.includes("trimmer")
+  ) {
+    return "Beauty & Grooming";
+  }
+  if (
+    lower.includes("blender") ||
+    lower.includes("kitchen") ||
+    lower.includes("lamp") ||
+    lower.includes("bottle")
+  ) {
+    return "Home & Kitchen";
+  }
+  if (
+    lower.includes("gym") ||
+    lower.includes("fitness") ||
+    lower.includes("protein") ||
+    lower.includes("dumbbell")
+  ) {
+    return "Fitness";
+  }
+  return "Tech & Gadgets";
+}
+
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractMetaTag(html: string, key: string): string {
+  const regex = new RegExp(
+    `<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${key}["']`,
+    "i"
+  );
+  const match = html.match(regex);
+  return match ? decodeHtmlEntities(match[1] || match[2] || "") : "";
+}
+
+export interface ExtractedDealDraft {
+  title: string;
+  description: string;
+  highlights: string[];
+  imageUrl: string;
+  primaryStore: StoreName;
+  category: CategoryName;
+  estimatedPrice: number | null;
+  reelsHook: string;
+  usedAi: boolean;
+}
+
+/**
+ * Fetches product metadata from a URL and structures it into a clean deal draft.
+ */
+export async function extractDealFromUrl(
+  rawUrl: string
+): Promise<ExtractedDealDraft> {
+  const store = detectStoreFromUrl(rawUrl);
+  let title = "";
+  let description = "";
+  let imageUrl = "";
+  let estimatedPrice: number | null = null;
+
+  try {
+    const res = await fetch(rawUrl, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept-Language": "en-IN,en;q=0.9",
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(7000),
+    });
+
+    if (res.ok) {
+      const html = await res.text();
+      title =
+        extractMetaTag(html, "og:title") ||
+        decodeHtmlEntities(
+          html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || ""
+        );
+      description =
+        extractMetaTag(html, "og:description") ||
+        extractMetaTag(html, "description");
+      imageUrl = extractMetaTag(html, "og:image");
+
+      const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
+      if (priceMatch) {
+        const parsed = Number(priceMatch[1].replace(/,/g, ""));
+        if (parsed > 50 && parsed < 500000) estimatedPrice = parsed;
+      }
+    }
+  } catch {
+    // Merchant may block bots; return clean URL-derived fallback
+  }
+
+  // Clean merchant suffixes from title
+  title = title
+    .replace(/\s*[:|-]\s*(Amazon\.in|Flipkart\.com|Myntra|Ajio|Nykaa).*$/i, "")
+    .trim();
+
+  if (!title) {
+    try {
+      const u = new URL(rawUrl);
+      const pathPart = u.pathname
+        .split("/")
+        .filter((s) => s.length > 3 && s !== "dp" && s !== "gp")
+        .join(" ")
+        .replace(/[-_]/g, " ");
+      title = pathPart
+        ? pathPart.slice(0, 80).replace(/\b\w/g, (c) => c.toUpperCase())
+        : `${store} Featured Product`;
+    } catch {
+      title = `${store} Featured Deal`;
+    }
+  }
+
+  const category = detectCategoryFromText(`${title} ${description}`);
+  let highlights = [
+    `Verified ${store} listing with fast delivery`,
+    `Top-rated pick in ${category}`,
+    `Check live coupon/bank offers at checkout`,
+  ];
+  let reelsHook = `Stop overpaying! Ye ${category} find abhi ${store} par massive discount mein mil raha hai — link deal8.in par hai!`;
+  let usedAi = false;
+
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    try {
+      const prompt = `Clean up this Indian e-commerce product for a deals site (deal8.in):
+Raw Title: ${title}
+Raw Description: ${description}
+Store: ${store}
+Category: ${category}
+Return JSON with:
+- "title": crisp max 75 char product title
+- "description": 1 punchy sentence (max 140 chars)
+- "highlights": array of 3 short bullet points
+- "reelsHook": 1 catchy 15-sec Hinglish Reels/Shorts opening line`;
+
+      const aiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+          signal: AbortSignal.timeout(6000),
+        }
+      );
+
+      if (aiRes.ok) {
+        const aiData = await aiRes.json();
+        const text = aiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          const parsed = JSON.parse(text);
+          if (parsed.title) title = parsed.title;
+          if (parsed.description) description = parsed.description;
+          if (Array.isArray(parsed.highlights) && parsed.highlights.length > 0) {
+            highlights = parsed.highlights.slice(0, 4);
+          }
+          if (parsed.reelsHook) reelsHook = parsed.reelsHook;
+          usedAi = true;
+        }
+      }
+    } catch {
+      // Fallback to deterministic extraction
+    }
+  }
+
+  return {
+    title,
+    description:
+      description.slice(0, 180) ||
+      `Handpicked ${category} deal available now on ${store}.`,
+    highlights,
+    imageUrl,
+    primaryStore: store,
+    category,
+    estimatedPrice,
+    reelsHook,
+    usedAi,
+  };
+}

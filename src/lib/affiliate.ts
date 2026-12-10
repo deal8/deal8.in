@@ -65,8 +65,9 @@ export function formatRelativeTime(isoDate: string): string {
 export function generateSocialCaption(
   deal: Deal,
   baseUrl: string = "https://deal8.in"
-): { telegram: string; whatsapp: string } {
+): { telegram: string; whatsapp: string; reels: string } {
   const link = `${baseUrl}/go/${deal.slug}`;
+  const pageLink = `${baseUrl}/deal/${deal.slug}`;
   const couponLine = deal.couponCode ? `\n🎟️ Coupon: ${deal.couponCode}` : "";
   const storeTag = `#${deal.primaryStore}`;
 
@@ -76,6 +77,7 @@ export function generateSocialCaption(
 🏪 Store: ${deal.primaryStore}${couponLine}
 
 👉 Grab Deal: ${link}
+📄 Full Specs: ${pageLink}
 
 ⚡ Price & stock can change fast! ${storeTag} #DealsIndia`;
 
@@ -84,5 +86,14 @@ export function generateSocialCaption(
 
 🔗 Buy here: ${link}`;
 
-  return { telegram, whatsapp };
+  const reels = `🎬 [HOOK - 0-3s]:
+"Bhai ${formatINR(deal.originalPrice)} ki cheez sirf ${formatINR(deal.dealPrice)} mein mil rahi hai — ${deal.discountPercent}% OFF!"
+
+📱 [BODY - 3-12s]:
+"Ye hai ${deal.title}. ${deal.highlights[0] || "Top quality aur massive price drop."} Abhi ${deal.primaryStore} par live hai."
+
+👉 [CTA - 12-15s]:
+"Link bio mein deal8.in par hai — search karo '${deal.title.split(" ").slice(0, 2).join(" ")}' ya Telegram channel join kar lo!"`;
+
+  return { telegram, whatsapp, reels };
 }

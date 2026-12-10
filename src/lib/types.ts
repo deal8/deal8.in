@@ -84,10 +84,19 @@ export interface SiteSettings {
   contactEmail: string;
 }
 
+export interface Subscriber {
+  id: string;
+  contact: string;
+  channel: "email" | "whatsapp";
+  category: string;
+  createdAt: string;
+}
+
 export interface DatabaseSchema {
   deals: Deal[];
   collections: Collection[];
   clicks: ClickLog[];
   reports: DealReport[];
+  subscribers: Subscriber[];
   settings: SiteSettings;
 }

@@ -3,13 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   BarChart3,
+  BellRing,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Flag,
   Flame,
   FolderKanban,
+  Loader2,
   Lock,
   LogOut,
   MessageSquareShare,
@@ -17,6 +21,7 @@ import {
   Plus,
   Settings as SettingsIcon,
   ShoppingBag,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -29,6 +34,7 @@ import {
   DealStatus,
   SiteSettings,
   StoreName,
+  Subscriber,
 } from "@/lib/types";
 import {
   calculateDiscount,
@@ -59,7 +65,13 @@ interface AnalyticsData {
   reports: DealReport[];
 }
 
-type TabKey = "overview" | "deals" | "collections" | "reports" | "settings";
+type TabKey =
+  | "overview"
+  | "deals"
+  | "collections"
+  | "reports"
+  | "subscribers"
+  | "settings";
 
 const STORES: StoreName[] = [
   "Amazon",
@@ -124,11 +136,21 @@ export function AdminDashboard({
   const [newColSubtitle, setNewColSubtitle] = useState("");
   const [settingsSaved, setSettingsSaved] = useState(false);
 
+  const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
+  const [extractUrl, setExtractUrl] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [extractMsg, setExtractMsg] = useState("");
+  const [healthChecking, setHealthChecking] = useState(false);
+  const [healthResults, setHealthResults] = useState<
+    { dealId: string; title: string; store: string; healthy: boolean; note: string }[]
+  >([]);
+
   const loadAllData = useCallback(async () => {
-    const [dealsRes, analyticsRes, settingsRes] = await Promise.all([
+    const [dealsRes, analyticsRes, settingsRes, subsRes] = await Promise.all([
       fetch("/api/deals?all=1"),
       fetch("/api/admin/analytics"),
       fetch("/api/settings"),
+      fetch("/api/subscribe"),
     ]);
 
     if (dealsRes.ok) {
@@ -142,6 +164,10 @@ export function AdminDashboard({
     if (settingsRes.ok) {
       const s = await settingsRes.json();
       setSettings(s.settings);
+    }
+    if (subsRes.ok) {
+      const sub = await subsRes.json();
+      setSubscribers(sub.subscribers || []);
     }
   }, []);
 
@@ -316,6 +342,73 @@ export function AdminDashboard({
     setTimeout(() => setCopiedType(null), 2000);
   };
 
+  const handleExtractUrl = async () => {
+    if (!extractUrl.trim()) return;
+    setExtracting(true);
+    setExtractMsg("");
+    try {
+      const res = await fetch("/api/admin/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: extractUrl.trim() }),
+      });
+      if (res.ok) {
+        const { draft } = await res.json();
+        setDealForm((prev) => ({
+          ...prev,
+          title: draft.title || prev.title,
+          description: draft.description || prev.description,
+          highlightsText: (draft.highlights || []).join("\n"),
+          imageUrl: draft.imageUrl || prev.imageUrl,
+          primaryStore: draft.primaryStore || prev.primaryStore,
+          category: draft.category || prev.category,
+          primaryUrl: extractUrl.trim(),
+          dealPrice: draft.estimatedPrice
+            ? String(draft.estimatedPrice)
+            : prev.dealPrice,
+        }));
+        setExtractMsg(
+          draft.usedAi
+            ? "✓ Extracted & polished with AI!"
+            : "✓ Extracted metadata! Verify prices & save."
+        );
+      } else {
+        setExtractMsg("Could not fetch URL — you can fill fields manually.");
+      }
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const runHealthCheck = async () => {
+    setHealthChecking(true);
+    try {
+      const res = await fetch("/api/admin/health-check", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setHealthResults(data.results || []);
+      }
+    } finally {
+      setHealthChecking(false);
+    }
+  };
+
+  const exportSubscribersCsv = () => {
+    const rows = [
+      "Contact,Channel,Category,Joined",
+      ...subscribers.map(
+        (s) => `"${s.contact}","${s.channel}","${s.category}","${s.createdAt}"`
+      ),
+    ];
+    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "deal8-subscribers.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (!authenticated) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
@@ -447,6 +540,7 @@ export function AdminDashboard({
                 `Reports (${openReports.length})`,
                 Flag,
               ],
+              ["subscribers", `Alerts (${subscribers.length})`, BellRing],
               ["settings", "Affiliate Settings", SettingsIcon],
             ] as [TabKey, string, React.ComponentType<{ className?: string }>][]
           ).map(([key, label, Icon]) => (
@@ -604,14 +698,63 @@ export function AdminDashboard({
                 placeholder="Filter deals by title, store, category..."
                 className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm w-full sm:w-80 outline-none focus:border-orange-400"
               />
-              <button
-                type="button"
-                onClick={openAddDeal}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold transition"
-              >
-                <Plus className="w-4 h-4" /> Add New Deal
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={healthChecking}
+                  onClick={runHealthCheck}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
+                >
+                  {healthChecking ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Activity className="w-4 h-4 text-emerald-600" />
+                  )}
+                  <span>Check Link Health</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openAddDeal}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold transition"
+                >
+                  <Plus className="w-4 h-4" /> Add New Deal
+                </button>
+              </div>
             </div>
+
+            {healthResults.length > 0 && (
+              <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-slate-600">
+                    Link Health Report ({healthResults.filter((r) => !r.healthy).length} issues)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHealthResults([])}
+                    className="text-xs text-slate-500 hover:underline"
+                  >
+                    Hide
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {healthResults.map((r) => (
+                    <div
+                      key={r.dealId}
+                      className={`p-2.5 rounded-xl border text-xs ${
+                        r.healthy
+                          ? "bg-white border-emerald-200 text-slate-700"
+                          : "bg-rose-50 border-rose-200 text-rose-800"
+                      }`}
+                    >
+                      <p className="font-semibold truncate">{r.title}</p>
+                      <p className="text-[11px] opacity-80">
+                        {r.store}: {r.note}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -846,6 +989,53 @@ export function AdminDashboard({
           </div>
         )}
 
+        {/* SUBSCRIBERS TAB */}
+        {tab === "subscribers" && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-slate-900">
+                Price-Drop Alert Subscribers ({subscribers.length})
+              </h2>
+              {subscribers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={exportSubscribersCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+              )}
+            </div>
+            {subscribers.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No alert subscribers yet. Visitors can subscribe from the
+                homepage banner.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {subscribers.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="py-2.5 flex items-center justify-between gap-4 text-sm"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {sub.contact}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {sub.channel.toUpperCase()} • {sub.category}
+                      </p>
+                    </div>
+                    <span className="text-xs text-slate-400">
+                      {formatRelativeTime(sub.createdAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* SETTINGS TAB */}
         {tab === "settings" && settings && (
           <form
@@ -961,6 +1151,44 @@ export function AdminDashboard({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {!dealForm.id && (
+              <div className="bg-orange-50/80 border border-orange-200 rounded-2xl p-3.5 space-y-2">
+                <label className="text-xs font-bold text-orange-900 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                  AI URL Auto-Extractor (Paste Amazon / Flipkart / Myntra URL)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={extractUrl}
+                    onChange={(e) => setExtractUrl(e.target.value)}
+                    placeholder="https://www.amazon.in/dp/..."
+                    className="flex-1 px-3 py-2 rounded-xl border border-orange-200 bg-white text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={handleExtractUrl}
+                    className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition inline-flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    {extracting ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />{" "}
+                        Extracting...
+                      </>
+                    ) : (
+                      "Auto-Fill Deal"
+                    )}
+                  </button>
+                </div>
+                {extractMsg && (
+                  <p className="text-xs font-semibold text-orange-800">
+                    {extractMsg}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
@@ -1272,7 +1500,7 @@ export function AdminDashboard({
               </button>
             </div>
 
-            {(["telegram", "whatsapp"] as const).map((channel) => {
+            {(["telegram", "whatsapp", "reels"] as const).map((channel) => {
               const captions = generateSocialCaption(
                 socialDeal,
                 typeof window !== "undefined"

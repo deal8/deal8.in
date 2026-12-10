@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Clock,
   ExternalLink,
   Info,
   MousePointerClick,
+  Sparkles,
   Tag,
 } from "lucide-react";
 import { Deal } from "@/lib/types";
 import { formatINR, formatRelativeTime } from "@/lib/affiliate";
+import { computeDealScore } from "@/lib/intelligence";
 import { StoreBadge } from "./StoreBadge";
 
 const FALLBACK_IMG =
@@ -27,12 +30,13 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
   const [imgSrc, setImgSrc] = useState(deal.imageUrl || FALLBACK_IMG);
   const isOutOfStock = deal.status === "out_of_stock";
   const isExpired = deal.status === "expired";
+  const dealScore = computeDealScore(deal);
 
   return (
     <article className="group bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-orange-200 transition-all duration-200 flex flex-col overflow-hidden">
-      <div
-        onClick={() => onOpenDetails(deal)}
-        className="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-pointer"
+      <Link
+        href={`/deal/${deal.slug}`}
+        className="relative aspect-[4/3] bg-slate-100 overflow-hidden block"
       >
         <img
           src={imgSrc}
@@ -55,12 +59,21 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
           </span>
         )}
 
+        {!isExpired && !isOutOfStock && (
+          <span
+            className={`absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs ${dealScore.colorClass}`}
+          >
+            <Sparkles className="w-2.5 h-2.5" />
+            {dealScore.score}/100 • {dealScore.label}
+          </span>
+        )}
+
         {(isOutOfStock || isExpired) && (
           <span className="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-center py-1.5 text-xs font-bold uppercase tracking-wider">
             {isExpired ? "Deal Expired" : "Out of Stock"}
           </span>
         )}
-      </div>
+      </Link>
 
       <div className="p-4 flex flex-col flex-1">
         <div className="flex items-center justify-between gap-2 mb-2">
@@ -71,12 +84,11 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
           </span>
         </div>
 
-        <h3
-          onClick={() => onOpenDetails(deal)}
-          className="text-sm font-semibold text-slate-900 line-clamp-2 leading-snug mb-1.5 cursor-pointer hover:text-orange-600 transition"
-        >
-          {deal.title}
-        </h3>
+        <Link href={`/deal/${deal.slug}`}>
+          <h3 className="text-sm font-semibold text-slate-900 line-clamp-2 leading-snug mb-1.5 hover:text-orange-600 transition">
+            {deal.title}
+          </h3>
+        </Link>
 
         <p className="text-xs text-slate-500 line-clamp-2 mb-3">
           {deal.description}
@@ -125,7 +137,7 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
             <button
               type="button"
               onClick={() => onOpenDetails(deal)}
-              aria-label="View deal details"
+              aria-label="Quick preview"
               className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
             >
               <Info className="w-4 h-4" />

@@ -10,10 +10,13 @@ import {
   TrendingDown,
 } from "lucide-react";
 import { CategoryName, Collection, Deal, StoreName } from "@/lib/types";
+import { computeDealScore } from "@/lib/intelligence";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { DealCard } from "./DealCard";
 import { DealModal } from "./DealModal";
+import { DealFinderBar } from "./DealFinderBar";
+import { AlertSubscribeBox } from "./AlertSubscribeBox";
 
 interface HomeClientProps {
   initialDeals: Deal[];
@@ -43,7 +46,7 @@ const CATEGORIES: ("All" | CategoryName)[] = [
 ];
 
 type BudgetFilter = "all" | "under499" | "under999" | "under1999" | "off50";
-type SortOption = "newest" | "popular" | "discount" | "price_asc";
+type SortOption = "newest" | "score" | "popular" | "discount" | "price_asc";
 
 export function HomeClient({
   initialDeals,
@@ -105,6 +108,8 @@ export function HomeClient({
     });
 
     return [...list].sort((a, b) => {
+      if (sortBy === "score")
+        return computeDealScore(b).score - computeDealScore(a).score;
       if (sortBy === "popular") return (b.clicks || 0) - (a.clicks || 0);
       if (sortBy === "discount")
         return b.discountPercent - a.discountPercent;
@@ -192,6 +197,7 @@ export function HomeClient({
                     50%+ Off Deals
                   </button>
                 </div>
+                <DealFinderBar />
               </div>
               <div className="hidden lg:block absolute right-8 bottom-6 opacity-10">
                 <Flame className="w-48 h-48 text-orange-400" />
@@ -261,6 +267,7 @@ export function HomeClient({
                 className="text-xs font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 outline-none"
               >
                 <option value="newest">Newest First</option>
+                <option value="score">Highest Deal Score</option>
                 <option value="popular">Most Popular</option>
                 <option value="discount">Biggest Discount</option>
                 <option value="price_asc">Price: Low to High</option>
@@ -358,6 +365,8 @@ export function HomeClient({
             </div>
           )}
         </section>
+
+        <AlertSubscribeBox />
       </main>
 
       <Footer />

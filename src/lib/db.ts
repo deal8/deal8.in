@@ -25,6 +25,7 @@ export function readDb(): DatabaseSchema {
       collections: parsed.collections ?? [],
       clicks: parsed.clicks ?? [],
       reports: parsed.reports ?? [],
+      subscribers: parsed.subscribers ?? [],
       settings: { ...INITIAL_DB.settings, ...(parsed.settings ?? {}) },
     };
   } catch {

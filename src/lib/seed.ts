@@ -309,4 +309,5 @@ export const INITIAL_DB: DatabaseSchema = {
     },
   ],
   reports: [],
+  subscribers: [],
 };
