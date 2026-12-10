@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
-import { extractDealFromUrl } from "@/lib/intelligence";
+import { readDb } from "@/lib/db";
+import { extractDealFromUrl, normalizeProductUrl } from "@/lib/intelligence";
 
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthenticated())) {
@@ -18,8 +19,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const db = readDb();
+    const normalizedInput = normalizeProductUrl(url);
+    const existing = db.deals.find(
+      (d) => normalizeProductUrl(d.primaryUrl) === normalizedInput
+    );
+
     const draft = await extractDealFromUrl(url);
-    return NextResponse.json({ draft });
+    return NextResponse.json({
+      draft,
+      duplicateDeal: existing
+        ? { id: existing.id, title: existing.title, slug: existing.slug }
+        : null,
+    });
   } catch {
     return NextResponse.json(
       { error: "Failed to extract details from URL." },

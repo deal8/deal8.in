@@ -260,6 +260,33 @@ Return JSON: {"summary": "...", "reasons": ["...", "...", "..."]}`;
   return { summary, recommendations, parsedBudget };
 }
 
+export function normalizeProductUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    const dropParams = [
+      "tag",
+      "ref",
+      "ref_",
+      "utm_source",
+      "utm_medium",
+      "utm_campaign",
+      "utm_content",
+      "ascsubtag",
+      "linkCode",
+      "linkId",
+      "pf_rd_r",
+      "pf_rd_p",
+      "pd_rd_r",
+      "pd_rd_w",
+      "pd_rd_wg",
+    ];
+    for (const p of dropParams) u.searchParams.delete(p);
+    return `${u.origin}${u.pathname.replace(/\/+$/, "")}${u.search}`.toLowerCase();
+  } catch {
+    return rawUrl.trim().toLowerCase();
+  }
+}
+
 export function detectStoreFromUrl(rawUrl: string): StoreName {
   const lower = rawUrl.toLowerCase();
   if (lower.includes("amazon.") || lower.includes("amzn.")) return "Amazon";

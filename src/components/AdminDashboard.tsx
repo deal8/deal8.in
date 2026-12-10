@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  ArrowUpCircle,
   BarChart3,
   BellRing,
   Check,
   Copy,
+  CopyPlus,
   Download,
   ExternalLink,
   Flag,
@@ -145,6 +147,12 @@ export function AdminDashboard({
   const [extractUrl, setExtractUrl] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [extractMsg, setExtractMsg] = useState("");
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [imgPreviewError, setImgPreviewError] = useState(false);
+  const [postAfterSave, setPostAfterSave] = useState(false);
   const [healthChecking, setHealthChecking] = useState(false);
   const [healthResults, setHealthResults] = useState<
     { dealId: string; title: string; store: string; healthy: boolean; note: string }[]
@@ -214,10 +222,18 @@ export function AdminDashboard({
 
   const openAddDeal = () => {
     setDealForm(EMPTY_DEAL_FORM);
+    setExtractUrl("");
+    setExtractMsg("");
+    setDuplicateWarning(null);
+    setImgPreviewError(false);
+    setPostAfterSave(false);
     setShowDealForm(true);
   };
 
   const openEditDeal = (deal: Deal) => {
+    setDuplicateWarning(null);
+    setImgPreviewError(false);
+    setPostAfterSave(false);
     setDealForm({
       id: deal.id,
       title: deal.title,
@@ -277,7 +293,12 @@ export function AdminDashboard({
           });
 
       if (res.ok) {
+        const savedData = await res.json();
+        const savedId = savedData?.deal?.id || dealForm.id;
         setShowDealForm(false);
+        if (postAfterSave && savedId) {
+          await postToTelegram(savedId);
+        }
         await loadAllData();
       }
     } finally {
@@ -355,10 +376,48 @@ export function AdminDashboard({
     setTimeout(() => setCopiedType(null), 2000);
   };
 
+  const bumpDealToTop = async (id: string) => {
+    const now = new Date().toISOString();
+    await fetch(`/api/deals/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ createdAt: now, status: "active" }),
+    });
+    setTgToast("✓ Deal bumped to top of homepage!");
+    setTimeout(() => setTgToast(""), 3000);
+    await loadAllData();
+  };
+
+  const cloneDeal = (deal: Deal) => {
+    setDuplicateWarning(null);
+    setImgPreviewError(false);
+    setPostAfterSave(false);
+    setDealForm({
+      id: "",
+      title: `${deal.title} (Variant)`,
+      description: deal.description,
+      highlightsText: deal.highlights.join("\n"),
+      imageUrl: deal.imageUrl,
+      category: deal.category,
+      originalPrice: String(deal.originalPrice),
+      dealPrice: String(deal.dealPrice),
+      primaryStore: deal.primaryStore,
+      primaryUrl: deal.primaryUrl,
+      fallbackStore: deal.fallbackStore || "",
+      fallbackUrl: deal.fallbackUrl || "",
+      couponCode: deal.couponCode || "",
+      collections: deal.collections || [],
+      badge: deal.badge || "",
+      status: "active",
+    });
+    setShowDealForm(true);
+  };
+
   const handleExtractUrl = async () => {
     if (!extractUrl.trim()) return;
     setExtracting(true);
     setExtractMsg("");
+    setDuplicateWarning(null);
     try {
       const res = await fetch("/api/admin/extract", {
         method: "POST",
@@ -366,7 +425,11 @@ export function AdminDashboard({
         body: JSON.stringify({ url: extractUrl.trim() }),
       });
       if (res.ok) {
-        const { draft } = await res.json();
+        const { draft, duplicateDeal } = await res.json();
+        if (duplicateDeal) {
+          setDuplicateWarning(duplicateDeal);
+        }
+        setImgPreviewError(false);
         setDealForm((prev) => ({
           ...prev,
           title: draft.title || prev.title,
@@ -1027,6 +1090,22 @@ export function AdminDashboard({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
+                            onClick={() => bumpDealToTop(deal.id)}
+                            title="Bump to Top of Homepage"
+                            className="p-2 rounded-lg hover:bg-emerald-50 text-emerald-600 transition"
+                          >
+                            <ArrowUpCircle className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => cloneDeal(deal)}
+                            title="Clone / Duplicate Deal"
+                            className="p-2 rounded-lg hover:bg-slate-100 text-slate-600 transition"
+                          >
+                            <CopyPlus className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => postToTelegram(deal.id)}
                             title="Auto-Post to Telegram Channel"
                             className="p-2 rounded-lg hover:bg-sky-50 text-sky-600 transition"
@@ -1483,6 +1562,26 @@ export function AdminDashboard({
                     {extractMsg}
                   </p>
                 )}
+                {duplicateWarning && (
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs text-rose-900">
+                    <span>
+                      ⚠️ Similar product already exists:{" "}
+                      <strong>{duplicateWarning.title}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const existing = deals.find(
+                          (d) => d.id === duplicateWarning.id
+                        );
+                        if (existing) openEditDeal(existing);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold shrink-0"
+                    >
+                      Edit Existing
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1655,15 +1754,34 @@ export function AdminDashboard({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Product Image URL
                 </label>
-                <input
-                  type="url"
-                  value={dealForm.imageUrl}
-                  onChange={(e) =>
-                    setDealForm({ ...dealForm, imageUrl: e.target.value })
-                  }
-                  placeholder="https://..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                />
+                <div className="flex items-center gap-3">
+                  <input
+                    type="url"
+                    value={dealForm.imageUrl}
+                    onChange={(e) => {
+                      setImgPreviewError(false);
+                      setDealForm({ ...dealForm, imageUrl: e.target.value });
+                    }}
+                    placeholder="https://..."
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                  {dealForm.imageUrl && (
+                    <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                      {imgPreviewError ? (
+                        <span className="text-[10px] font-bold text-rose-600 text-center px-1">
+                          Broken
+                        </span>
+                      ) : (
+                        <img
+                          src={dealForm.imageUrl}
+                          alt="Preview"
+                          onError={() => setImgPreviewError(true)}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -1753,21 +1871,37 @@ export function AdminDashboard({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowDealForm(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingDeal}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold transition"
-              >
-                {savingDeal ? "Saving..." : "Save Deal"}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={postAfterSave}
+                  onChange={(e) => setPostAfterSave(e.target.checked)}
+                  className="rounded border-slate-300 text-orange-600"
+                />
+                <span>Also auto-post to Telegram after saving</span>
+              </label>
+
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowDealForm(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingDeal}
+                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold transition"
+                >
+                  {savingDeal
+                    ? "Saving..."
+                    : postAfterSave
+                    ? "Save & Post to Telegram"
+                    : "Save Deal"}
+                </button>
+              </div>
             </div>
           </form>
         </div>
