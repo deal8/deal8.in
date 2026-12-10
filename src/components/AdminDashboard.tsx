@@ -19,6 +19,7 @@ import {
   MessageSquareShare,
   Pencil,
   Plus,
+  RefreshCw,
   Send,
   Settings as SettingsIcon,
   ShoppingBag,
@@ -150,6 +151,9 @@ export function AdminDashboard({
   const [bulkUrls, setBulkUrls] = useState("");
   const [bulkImporting, setBulkImporting] = useState(false);
   const [tgToast, setTgToast] = useState("");
+  const [syncingCuelinks, setSyncingCuelinks] = useState(false);
+  const [refreshingDeals, setRefreshingDeals] = useState(false);
+  const [restoreMsg, setRestoreMsg] = useState("");
 
   const loadAllData = useCallback(async () => {
     const [dealsRes, analyticsRes, settingsRes, subsRes] = await Promise.all([
@@ -447,6 +451,67 @@ export function AdminDashboard({
       }
     } finally {
       setBulkImporting(false);
+    }
+  };
+
+  const syncCuelinksOffers = async () => {
+    setSyncingCuelinks(true);
+    setTgToast("Syncing offers from Cuelinks...");
+    try {
+      const res = await fetch("/api/admin/cuelinks-sync", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        setTgToast(`✓ Imported ${data.importedCount} new Cuelinks deals!`);
+        await loadAllData();
+      } else {
+        setTgToast(data.error || "Cuelinks sync failed.");
+      }
+    } finally {
+      setSyncingCuelinks(false);
+      setTimeout(() => setTgToast(""), 4000);
+    }
+  };
+
+  const runAutoRefresh = async () => {
+    setRefreshingDeals(true);
+    setTgToast("Checking live prices & stock...");
+    try {
+      const res = await fetch("/api/cron/refresh-deals", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        setTgToast(
+          `✓ Checked ${data.checked} deals • ${data.priceDrops} price drops • ${data.flaggedOos} flagged OOS`
+        );
+        await loadAllData();
+      } else {
+        setTgToast("Auto-refresh failed.");
+      }
+    } finally {
+      setRefreshingDeals(false);
+      setTimeout(() => setTgToast(""), 4500);
+    }
+  };
+
+  const handleRestoreBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRestoreMsg("");
+    try {
+      const text = await file.text();
+      const res = await fetch("/api/admin/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: text,
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setRestoreMsg(`✓ Restored ${data.dealsCount} deals from backup!`);
+        await loadAllData();
+      } else {
+        setRestoreMsg(data.error || "Restore failed.");
+      }
+    } catch {
+      setRestoreMsg("Invalid JSON file.");
     }
   };
 
@@ -754,6 +819,28 @@ export function AdminDashboard({
                     <Activity className="w-4 h-4 text-emerald-600" />
                   )}
                   <span>Check Link Health</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={refreshingDeals}
+                  onClick={runAutoRefresh}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 text-indigo-600 ${
+                      refreshingDeals ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span>Auto-Refresh Prices</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={syncingCuelinks}
+                  onClick={syncCuelinksOffers}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
+                >
+                  <Download className="w-4 h-4 text-emerald-600" />
+                  <span>Sync Cuelinks</span>
                 </button>
                 <button
                   type="button"
@@ -1147,6 +1234,20 @@ export function AdminDashboard({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Cuelinks API Key (Auto-Sync Offers)
+                </label>
+                <input
+                  type="password"
+                  value={settings.cuelinksApiKey || ""}
+                  onChange={(e) =>
+                    setSettings({ ...settings, cuelinksApiKey: e.target.value })
+                  }
+                  placeholder="Optional Cuelinks Token"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Telegram Channel URL
                 </label>
                 <input
@@ -1221,6 +1322,38 @@ export function AdminDashboard({
                 <span className="text-xs font-semibold text-emerald-700">
                   ✓ Settings saved!
                 </span>
+              )}
+            </div>
+
+            <div className="pt-5 mt-5 border-t border-slate-200 space-y-3">
+              <h3 className="font-bold text-sm text-slate-900">
+                Database Backup &amp; Restore
+              </h3>
+              <p className="text-xs text-slate-500">
+                Download a full backup of your deals, clicks, and subscribers
+                before major redeploys, or restore anytime.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href="/api/admin/backup"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-800"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download JSON Backup
+                </a>
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer">
+                  <UploadCloud className="w-3.5 h-3.5" /> Restore Backup
+                  <input
+                    type="file"
+                    accept="application/json"
+                    onChange={handleRestoreBackup}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {restoreMsg && (
+                <p className="text-xs font-semibold text-emerald-700">
+                  {restoreMsg}
+                </p>
               )}
             </div>
           </form>
