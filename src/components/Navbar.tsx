@@ -51,7 +51,7 @@ export function Navbar({
         <nav className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
             href="/guides"
-            className="hidden sm:inline-flex items-center px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 text-xs sm:text-sm font-semibold transition"
+            className="inline-flex items-center px-2.5 sm:px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 text-xs sm:text-sm font-semibold transition"
           >
             Guides
           </Link>
@@ -72,51 +72,6 @@ export function Navbar({
             <span className="hidden md:inline">Admin</span>
           </Link>
         </nav>
-      </div>
-
-      {/* Mobile-friendly Quick Navigation Strip */}
-      <div className="border-t border-slate-100 bg-slate-50/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-4 overflow-x-auto text-xs font-semibold text-slate-600">
-          <Link href="/" className="hover:text-orange-600 whitespace-nowrap">
-            All Deals
-          </Link>
-          <Link
-            href="/guides"
-            className="hover:text-orange-600 whitespace-nowrap"
-          >
-            Buying Guides
-          </Link>
-          <Link
-            href="/store/amazon"
-            className="hover:text-orange-600 whitespace-nowrap"
-          >
-            Amazon
-          </Link>
-          <Link
-            href="/store/flipkart"
-            className="hover:text-orange-600 whitespace-nowrap"
-          >
-            Flipkart
-          </Link>
-          <Link
-            href="/store/myntra"
-            className="hover:text-orange-600 whitespace-nowrap"
-          >
-            Myntra
-          </Link>
-          <Link
-            href="/store/ajio"
-            className="hover:text-orange-600 whitespace-nowrap"
-          >
-            Ajio
-          </Link>
-          <Link
-            href="/store/nykaa"
-            className="hover:text-orange-600 whitespace-nowrap"
-          >
-            Nykaa
-          </Link>
-        </div>
       </div>
     </header>
   );
