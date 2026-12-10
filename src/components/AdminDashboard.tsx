@@ -542,7 +542,7 @@ export function AdminDashboard({
                 type="password"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="Enter PIN (default: 8888)"
+                placeholder="Enter your Admin PIN"
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-orange-500 outline-none text-sm"
                 autoFocus
               />

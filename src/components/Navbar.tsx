@@ -73,6 +73,51 @@ export function Navbar({
           </Link>
         </nav>
       </div>
+
+      {/* Mobile-friendly Quick Navigation Strip */}
+      <div className="border-t border-slate-100 bg-slate-50/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-4 overflow-x-auto text-xs font-semibold text-slate-600">
+          <Link href="/" className="hover:text-orange-600 whitespace-nowrap">
+            All Deals
+          </Link>
+          <Link
+            href="/guides"
+            className="hover:text-orange-600 whitespace-nowrap"
+          >
+            Buying Guides
+          </Link>
+          <Link
+            href="/store/amazon"
+            className="hover:text-orange-600 whitespace-nowrap"
+          >
+            Amazon
+          </Link>
+          <Link
+            href="/store/flipkart"
+            className="hover:text-orange-600 whitespace-nowrap"
+          >
+            Flipkart
+          </Link>
+          <Link
+            href="/store/myntra"
+            className="hover:text-orange-600 whitespace-nowrap"
+          >
+            Myntra
+          </Link>
+          <Link
+            href="/store/ajio"
+            className="hover:text-orange-600 whitespace-nowrap"
+          >
+            Ajio
+          </Link>
+          <Link
+            href="/store/nykaa"
+            className="hover:text-orange-600 whitespace-nowrap"
+          >
+            Nykaa
+          </Link>
+        </div>
+      </div>
     </header>
   );
 }

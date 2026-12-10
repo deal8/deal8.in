@@ -27,6 +27,12 @@ interface DealDetailClientProps {
   relatedDeals: Deal[];
 }
 
+const FALLBACK_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="18" font-weight="600">deal8.in Product</text></svg>`
+  );
+
 export function DealDetailClient({
   deal,
   relatedDeals,
@@ -84,8 +90,11 @@ export function DealDetailClient({
           <div className="lg:col-span-5">
             <div className="relative aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
               <img
-                src={deal.imageUrl}
+                src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
+                onError={(e) => {
+                  e.currentTarget.src = FALLBACK_IMG;
+                }}
                 className="w-full h-full object-cover"
               />
               {deal.discountPercent > 0 && (

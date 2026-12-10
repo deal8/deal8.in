@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -62,6 +62,17 @@ export function HomeClient({
   const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
+  const [noticeBanner, setNoticeBanner] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("notice") ===
+        "deal-not-found"
+    ) {
+      setNoticeBanner(true);
+    }
+  }, []);
 
   const activeCollection = collections.find(
     (c) => c.slug === initialCollectionSlug
@@ -145,6 +156,21 @@ export function HomeClient({
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-8">
+        {noticeBanner && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium">
+            <span>
+              That deal link expired or moved — here are today&apos;s freshest
+              active deals instead!
+            </span>
+            <button
+              type="button"
+              onClick={() => setNoticeBanner(false)}
+              className="font-bold text-amber-700 hover:underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {activeCollection ? (
           <section
             className={`rounded-3xl bg-gradient-to-r ${activeCollection.accentColor} text-white p-6 sm:p-10 shadow-md`}

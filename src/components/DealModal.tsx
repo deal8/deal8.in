@@ -19,6 +19,12 @@ interface DealModalProps {
   onClose: () => void;
 }
 
+const FALLBACK_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="16" font-weight="600">deal8.in Product</text></svg>`
+  );
+
 export function DealModal({ deal, onClose }: DealModalProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -89,8 +95,11 @@ export function DealModal({ deal, onClose }: DealModalProps) {
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-5">
             <div className="sm:col-span-2 aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
               <img
-                src={deal.imageUrl}
+                src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
+                onError={(e) => {
+                  e.currentTarget.src = FALLBACK_IMG;
+                }}
                 className="w-full h-full object-cover"
               />
             </div>
