@@ -103,7 +103,12 @@ export function Footer() {
             earns from qualifying purchases at no extra cost to you. Prices and
             availability are subject to change.
           </p>
-          <p className="shrink-0">© {new Date().getFullYear()} deal8.in</p>
+          <p className="shrink-0">
+            © {new Date().getFullYear()} deal8.in •{" "}
+            <Link href="/admin" className="hover:text-white transition">
+              Admin
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

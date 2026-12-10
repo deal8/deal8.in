@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Search, Send, ShieldCheck } from "lucide-react";
+import { Search, Send } from "lucide-react";
 
 interface NavbarProps {
   searchQuery?: string;
@@ -60,19 +60,11 @@ export function Navbar({
               href={telegramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs sm:text-sm font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs sm:text-sm font-semibold transition"
             >
               <Send className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Join Telegram</span>
             </a>
-            <Link
-              href="/admin"
-              aria-label="Admin Dashboard"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium transition"
-            >
-              <ShieldCheck className="w-4 h-4 text-slate-500" />
-              <span className="hidden md:inline">Admin</span>
-            </Link>
           </nav>
         </div>
 
