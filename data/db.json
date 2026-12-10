@@ -1,0 +1,316 @@
+{
+  "deals": [
+    {
+      "id": "deal-1",
+      "slug": "soundcore-r50i-nc-earbuds",
+      "title": "Anker Soundcore R50i NC True Wireless Earbuds (42dB ANC)",
+      "description": "Active noise cancellation, 10mm bass drivers, and 45-hour battery life with built-in phone stand case.",
+      "highlights": [
+        "42dB Adaptive Active Noise Cancellation",
+        "45 Hours Total Playtime + Fast USB-C Charge",
+        "4-Mic AI Clear Calls & App EQ Support"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?auto=format&fit=crop&w=800&q=80",
+      "category": "Audio",
+      "originalPrice": 4499,
+      "dealPrice": 1499,
+      "discountPercent": 67,
+      "primaryStore": "Amazon",
+      "primaryUrl": "https://www.amazon.in/s?k=soundcore+r50i+nc",
+      "fallbackStore": "Flipkart",
+      "fallbackUrl": "https://www.flipkart.com/search?q=soundcore+r50i+nc",
+      "collections": [
+        "viral-gadgets-999",
+        "wfh-desk-setup"
+      ],
+      "badge": "Lowest Price",
+      "status": "active",
+      "clicks": 343,
+      "reportCount": 0,
+      "createdAt": "2026-12-10T07:40:28.002Z",
+      "updatedAt": "2026-12-10T07:40:28.002Z"
+    },
+    {
+      "id": "deal-2",
+      "slug": "portronics-konnect-gan-65w-charger",
+      "title": "Portronics Adapto 65W GaN Fast Charger (Dual Type-C + USB-A)",
+      "description": "Charge MacBook, iPad, and Android phones simultaneously with compact GaN thermal protection.",
+      "highlights": [
+        "65W PD Output — charges laptops & phones",
+        "3 Ports (2x USB-C + 1x USB-A)",
+        "40% smaller than standard brick chargers"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=800&q=80",
+      "category": "Tech & Gadgets",
+      "originalPrice": 2999,
+      "dealPrice": 1199,
+      "discountPercent": 60,
+      "primaryStore": "Amazon",
+      "primaryUrl": "https://www.amazon.in/s?k=portronics+65w+gan+charger",
+      "fallbackStore": "Flipkart",
+      "fallbackUrl": "https://www.flipkart.com/search?q=65w+gan+charger",
+      "collections": [
+        "wfh-desk-setup"
+      ],
+      "badge": "Hot Deal",
+      "status": "active",
+      "clicks": 218,
+      "reportCount": 0,
+      "createdAt": "2026-12-10T05:40:28.002Z",
+      "updatedAt": "2026-12-10T05:40:28.002Z"
+    },
+    {
+      "id": "deal-3",
+      "slug": "puma-court-shatter-sneakers",
+      "title": "PUMA Men's Court Shatter Low Sneakers (White/Black)",
+      "description": "Clean everyday court silhouette with SoftFoam+ cushioning for all-day comfort.",
+      "highlights": [
+        "SoftFoam+ step-in comfort sockliner",
+        "Easy-to-clean synthetic leather upper",
+        "Extra bank/coupon discount on checkout"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80",
+      "category": "Fashion",
+      "originalPrice": 4999,
+      "dealPrice": 1849,
+      "discountPercent": 63,
+      "primaryStore": "Myntra",
+      "primaryUrl": "https://www.myntra.com/puma-sneakers",
+      "fallbackStore": "Ajio",
+      "fallbackUrl": "https://www.ajio.com/s/puma-sneakers",
+      "couponCode": "MYNTRA200",
+      "collections": [
+        "fashion-steals"
+      ],
+      "badge": "Flash Sale",
+      "status": "active",
+      "clicks": 289,
+      "reportCount": 0,
+      "createdAt": "2026-12-10T04:40:28.002Z",
+      "updatedAt": "2026-12-10T04:40:28.002Z"
+    },
+    {
+      "id": "deal-4",
+      "slug": "minimalist-niacinamide-10-serum",
+      "title": "Minimalist 10% Niacinamide + Zinc Face Serum (30ml) + Free Mini",
+      "description": "Bestselling oil-control & blemish-clearing daily serum suitable for all skin types.",
+      "highlights": [
+        "10% Niacinamide + 1% Zinc PCA formula",
+        "Fragrance-free, silicone-free, non-comedogenic",
+        "Extra 10% off with Nykaa app coupon"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80",
+      "category": "Beauty & Grooming",
+      "originalPrice": 599,
+      "dealPrice": 449,
+      "discountPercent": 25,
+      "primaryStore": "Nykaa",
+      "primaryUrl": "https://www.nykaa.com/search/result/?q=minimalist+niacinamide",
+      "fallbackStore": "Amazon",
+      "fallbackUrl": "https://www.amazon.in/s?k=minimalist+niacinamide+serum",
+      "couponCode": "NYK10",
+      "collections": [
+        "skincare-essentials"
+      ],
+      "badge": "Staff Pick",
+      "status": "active",
+      "clicks": 164,
+      "reportCount": 0,
+      "createdAt": "2026-12-10T02:40:28.002Z",
+      "updatedAt": "2026-12-10T02:40:28.002Z"
+    },
+    {
+      "id": "deal-5",
+      "slug": "agaro-rechargeable-mini-blender",
+      "title": "AGARO Portable USB Rechargeable Mini Blender (400ml)",
+      "description": "Make protein shakes & smoothies anywhere — hostel, gym, or office desk in 30 seconds.",
+      "highlights": [
+        "6 Stainless Steel 304 Blades (22,000 RPM)",
+        "4000mAh USB-C rechargeable battery",
+        "BPA-free food-grade travel jar"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1570222094114-d054a817e56b?auto=format&fit=crop&w=800&q=80",
+      "category": "Home & Kitchen",
+      "originalPrice": 2499,
+      "dealPrice": 899,
+      "discountPercent": 64,
+      "primaryStore": "Flipkart",
+      "primaryUrl": "https://www.flipkart.com/search?q=portable+mini+blender",
+      "fallbackStore": "Amazon",
+      "fallbackUrl": "https://www.amazon.in/s?k=portable+mini+blender",
+      "collections": [
+        "viral-gadgets-999"
+      ],
+      "badge": "Hot Deal",
+      "status": "active",
+      "clicks": 195,
+      "reportCount": 0,
+      "createdAt": "2026-12-10T00:40:28.002Z",
+      "updatedAt": "2026-12-10T00:40:28.002Z"
+    },
+    {
+      "id": "deal-6",
+      "slug": "magnetic-rgb-desk-monitor-light-bar",
+      "title": "Baseus i-wok Series USB Asymmetric Monitor Light Bar",
+      "description": "Zero screen-glare desk illumination for late-night coding, studying, and editing.",
+      "highlights": [
+        "Asymmetric optical design — zero monitor glare",
+        "Stepless dimming + 3 color temperatures",
+        "USB powered — saves desk space"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?auto=format&fit=crop&w=800&q=80",
+      "category": "Tech & Gadgets",
+      "originalPrice": 3499,
+      "dealPrice": 1699,
+      "discountPercent": 51,
+      "primaryStore": "Amazon",
+      "primaryUrl": "https://www.amazon.in/s?k=monitor+light+bar",
+      "collections": [
+        "wfh-desk-setup"
+      ],
+      "badge": "Staff Pick",
+      "status": "active",
+      "clicks": 147,
+      "reportCount": 0,
+      "createdAt": "2026-12-09T21:40:28.002Z",
+      "updatedAt": "2026-12-09T21:40:28.002Z"
+    },
+    {
+      "id": "deal-7",
+      "slug": "snitch-oversized-cotton-shirt",
+      "title": "Snitch Relaxed Fit Textured Cotton Overshirt",
+      "description": "Heavyweight breathable cotton overshirt — works great layered over tees or solo.",
+      "highlights": [
+        "100% Cotton structured weave",
+        "Relaxed boxy fit with dual chest pockets",
+        "Extra prepaid discount on Ajio"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=800&q=80",
+      "category": "Fashion",
+      "originalPrice": 1999,
+      "dealPrice": 799,
+      "discountPercent": 60,
+      "primaryStore": "Ajio",
+      "primaryUrl": "https://www.ajio.com/s/snitch-shirts",
+      "fallbackStore": "Myntra",
+      "fallbackUrl": "https://www.myntra.com/snitch-shirts",
+      "couponCode": "TRENDS15",
+      "collections": [
+        "fashion-steals"
+      ],
+      "badge": "Hot Deal",
+      "status": "active",
+      "clicks": 132,
+      "reportCount": 0,
+      "createdAt": "2026-12-09T18:40:28.002Z",
+      "updatedAt": "2026-12-09T18:40:28.002Z"
+    },
+    {
+      "id": "deal-8",
+      "slug": "boldfit-adjustable-hand-grip-kit",
+      "title": "Boldfit Adjustable Hand Gripper & Resistance Band Combo (5–60kg)",
+      "description": "Compact forearm & home workout kit with built-in mechanical rep counter.",
+      "highlights": [
+        "5kg to 60kg adjustable resistance dial",
+        "Built-in mechanical rep counter",
+        "Anti-slip ergonomic rubber handles"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80",
+      "category": "Fitness",
+      "originalPrice": 799,
+      "dealPrice": 299,
+      "discountPercent": 63,
+      "primaryStore": "Amazon",
+      "primaryUrl": "https://www.amazon.in/s?k=boldfit+hand+gripper",
+      "fallbackStore": "Flipkart",
+      "fallbackUrl": "https://www.flipkart.com/search?q=hand+gripper",
+      "collections": [
+        "viral-gadgets-999"
+      ],
+      "badge": "Lowest Price",
+      "status": "active",
+      "clicks": 245,
+      "reportCount": 0,
+      "createdAt": "2026-12-09T14:40:28.002Z",
+      "updatedAt": "2026-12-09T14:40:28.002Z"
+    }
+  ],
+  "collections": [
+    {
+      "id": "col-1",
+      "slug": "viral-gadgets-999",
+      "title": "Viral Gadgets Under ₹999",
+      "subtitle": "Smart desk accessories & daily tech picks seen on Reels",
+      "accentColor": "from-orange-500 to-rose-500",
+      "featured": true
+    },
+    {
+      "id": "col-2",
+      "slug": "wfh-desk-setup",
+      "title": "WFH Desk Setup Picks",
+      "subtitle": "Upgrade your workspace without burning your wallet",
+      "accentColor": "from-indigo-600 to-blue-500",
+      "featured": true
+    },
+    {
+      "id": "col-3",
+      "slug": "fashion-steals",
+      "title": "Fashion & Sneakers Steals",
+      "subtitle": "Top Myntra, Ajio & Flipkart drops at 50%+ off",
+      "accentColor": "from-emerald-600 to-teal-500",
+      "featured": true
+    },
+    {
+      "id": "col-4",
+      "slug": "skincare-essentials",
+      "title": "Daily Skincare & Grooming",
+      "subtitle": "Verified Nykaa & D2C combos with extra coupon savings",
+      "accentColor": "from-fuchsia-600 to-pink-500",
+      "featured": false
+    }
+  ],
+  "clicks": [
+    {
+      "id": "clk-1796892028172-ak7p",
+      "dealId": "deal-1",
+      "dealTitle": "Anker Soundcore R50i NC True Wireless Earbuds (42dB ANC)",
+      "store": "Amazon",
+      "timestamp": "2026-12-10T08:40:28.172Z",
+      "referrer": "direct"
+    },
+    {
+      "id": "clk-1",
+      "dealId": "deal-1",
+      "dealTitle": "Anker Soundcore R50i NC True Wireless Earbuds (42dB ANC)",
+      "store": "Amazon",
+      "timestamp": "2026-12-10T08:28:28.002Z",
+      "referrer": "https://deal8.in/"
+    },
+    {
+      "id": "clk-2",
+      "dealId": "deal-3",
+      "dealTitle": "PUMA Men's Court Shatter Low Sneakers (White/Black)",
+      "store": "Myntra",
+      "timestamp": "2026-12-10T08:10:28.002Z",
+      "referrer": "https://deal8.in/collections/fashion-steals"
+    },
+    {
+      "id": "clk-3",
+      "dealId": "deal-5",
+      "dealTitle": "AGARO Portable USB Rechargeable Mini Blender (400ml)",
+      "store": "Flipkart",
+      "timestamp": "2026-12-10T07:34:28.002Z",
+      "referrer": "https://deal8.in/"
+    }
+  ],
+  "reports": [],
+  "settings": {
+    "siteName": "deal8.in",
+    "amazonTag": "deal8-21",
+    "cuelinksId": "",
+    "earnkaroTag": "",
+    "telegramChannelUrl": "https://t.me/deal8in",
+    "whatsappChannelUrl": "https://whatsapp.com/channel/deal8in",
+    "contactEmail": "hello@deal8.in"
+  }
+}

@@ -1,0 +1,149 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Clock,
+  ExternalLink,
+  Info,
+  MousePointerClick,
+  Tag,
+} from "lucide-react";
+import { Deal } from "@/lib/types";
+import { formatINR, formatRelativeTime } from "@/lib/affiliate";
+import { StoreBadge } from "./StoreBadge";
+
+const FALLBACK_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="16" font-weight="600">deal8.in Product</text></svg>`
+  );
+
+interface DealCardProps {
+  deal: Deal;
+  onOpenDetails: (deal: Deal) => void;
+}
+
+export function DealCard({ deal, onOpenDetails }: DealCardProps) {
+  const [imgSrc, setImgSrc] = useState(deal.imageUrl || FALLBACK_IMG);
+  const isOutOfStock = deal.status === "out_of_stock";
+  const isExpired = deal.status === "expired";
+
+  return (
+    <article className="group bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-orange-200 transition-all duration-200 flex flex-col overflow-hidden">
+      <div
+        onClick={() => onOpenDetails(deal)}
+        className="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-pointer"
+      >
+        <img
+          src={imgSrc}
+          alt={deal.title}
+          onError={() => setImgSrc(FALLBACK_IMG)}
+          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
+            isExpired || isOutOfStock ? "opacity-60 grayscale-[35%]" : ""
+          }`}
+        />
+
+        {deal.discountPercent > 0 && (
+          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">
+            {deal.discountPercent}% OFF
+          </span>
+        )}
+
+        {deal.badge && !isExpired && !isOutOfStock && (
+          <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-orange-500 text-white text-[11px] font-bold shadow-sm">
+            {deal.badge}
+          </span>
+        )}
+
+        {(isOutOfStock || isExpired) && (
+          <span className="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-center py-1.5 text-xs font-bold uppercase tracking-wider">
+            {isExpired ? "Deal Expired" : "Out of Stock"}
+          </span>
+        )}
+      </div>
+
+      <div className="p-4 flex flex-col flex-1">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <StoreBadge store={deal.primaryStore} />
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+            <Clock className="w-3 h-3" />
+            {formatRelativeTime(deal.updatedAt)}
+          </span>
+        </div>
+
+        <h3
+          onClick={() => onOpenDetails(deal)}
+          className="text-sm font-semibold text-slate-900 line-clamp-2 leading-snug mb-1.5 cursor-pointer hover:text-orange-600 transition"
+        >
+          {deal.title}
+        </h3>
+
+        <p className="text-xs text-slate-500 line-clamp-2 mb-3">
+          {deal.description}
+        </p>
+
+        {deal.couponCode && (
+          <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-dashed border-amber-300 text-amber-800 text-xs font-medium w-fit">
+            <Tag className="w-3 h-3" />
+            Code: <span className="font-mono font-bold">{deal.couponCode}</span>
+          </div>
+        )}
+
+        <div className="mt-auto pt-3 border-t border-slate-100">
+          <div className="flex items-baseline justify-between gap-2 mb-3">
+            <div className="flex items-baseline gap-2">
+              <span className="text-xl font-extrabold text-slate-900">
+                {formatINR(deal.dealPrice)}
+              </span>
+              {deal.originalPrice > deal.dealPrice && (
+                <span className="text-xs text-slate-400 line-through">
+                  {formatINR(deal.originalPrice)}
+                </span>
+              )}
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+              <MousePointerClick className="w-3 h-3" />
+              {deal.clicks}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <a
+              href={`/go/${deal.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                isExpired
+                  ? "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                  : "bg-slate-900 text-white hover:bg-orange-600 shadow-xs"
+              }`}
+            >
+              <span>Grab Deal</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => onOpenDetails(deal)}
+              aria-label="View deal details"
+              className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </div>
+
+          {deal.fallbackStore && deal.fallbackUrl && (
+            <a
+              href={`/go/${deal.slug}?store=fallback`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 block text-center text-[11px] font-medium text-slate-500 hover:text-orange-600 transition"
+            >
+              Also check on {deal.fallbackStore} →
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

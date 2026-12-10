@@ -1,0 +1,93 @@
+export type StoreName =
+  | "Amazon"
+  | "Flipkart"
+  | "Myntra"
+  | "Ajio"
+  | "Nykaa"
+  | "D2C";
+
+export type CategoryName =
+  | "Tech & Gadgets"
+  | "Audio"
+  | "Fashion"
+  | "Home & Kitchen"
+  | "Beauty & Grooming"
+  | "Fitness";
+
+export type DealStatus = "active" | "out_of_stock" | "expired";
+
+export type DealBadge =
+  | "Lowest Price"
+  | "Hot Deal"
+  | "Flash Sale"
+  | "Staff Pick";
+
+export interface Deal {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  highlights: string[];
+  imageUrl: string;
+  category: CategoryName;
+  originalPrice: number;
+  dealPrice: number;
+  discountPercent: number;
+  primaryStore: StoreName;
+  primaryUrl: string;
+  fallbackStore?: StoreName;
+  fallbackUrl?: string;
+  couponCode?: string;
+  collections: string[];
+  badge?: DealBadge;
+  status: DealStatus;
+  clicks: number;
+  reportCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Collection {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  accentColor: string;
+  featured: boolean;
+}
+
+export interface ClickLog {
+  id: string;
+  dealId: string;
+  dealTitle: string;
+  store: string;
+  timestamp: string;
+  referrer?: string;
+}
+
+export interface DealReport {
+  id: string;
+  dealId: string;
+  dealTitle: string;
+  reason: "Expired" | "Price Changed" | "Out of Stock" | "Broken Link";
+  timestamp: string;
+  resolved: boolean;
+}
+
+export interface SiteSettings {
+  siteName: string;
+  amazonTag: string;
+  cuelinksId: string;
+  earnkaroTag: string;
+  telegramChannelUrl: string;
+  whatsappChannelUrl: string;
+  contactEmail: string;
+}
+
+export interface DatabaseSchema {
+  deals: Deal[];
+  collections: Collection[];
+  clicks: ClickLog[];
+  reports: DealReport[];
+  settings: SiteSettings;
+}

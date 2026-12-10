@@ -1,0 +1,40 @@
+import fs from "fs";
+import path from "path";
+import { DatabaseSchema } from "./types";
+import { INITIAL_DB } from "./seed";
+
+const DATA_DIR = path.join(process.cwd(), "data");
+const DB_PATH = path.join(DATA_DIR, "db.json");
+
+function ensureDbFile(): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(DB_PATH)) {
+    fs.writeFileSync(DB_PATH, JSON.stringify(INITIAL_DB, null, 2), "utf-8");
+  }
+}
+
+export function readDb(): DatabaseSchema {
+  ensureDbFile();
+  try {
+    const raw = fs.readFileSync(DB_PATH, "utf-8");
+    const parsed = JSON.parse(raw) as DatabaseSchema;
+    return {
+      deals: parsed.deals ?? [],
+      collections: parsed.collections ?? [],
+      clicks: parsed.clicks ?? [],
+      reports: parsed.reports ?? [],
+      settings: { ...INITIAL_DB.settings, ...(parsed.settings ?? {}) },
+    };
+  } catch {
+    return INITIAL_DB;
+  }
+}
+
+export function writeDb(data: DatabaseSchema): void {
+  ensureDbFile();
+  const tmpPath = `${DB_PATH}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
+  fs.renameSync(tmpPath, DB_PATH);
+}
