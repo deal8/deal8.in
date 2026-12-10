@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Flame } from "lucide-react";
 
 export function Footer() {
   return (
