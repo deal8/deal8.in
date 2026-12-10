@@ -20,6 +20,7 @@ import { computeDealScore } from "@/lib/intelligence";
 import { StoreBadge } from "./StoreBadge";
 import { DealCard } from "./DealCard";
 import { DealModal } from "./DealModal";
+import { PriceHistoryChart } from "./PriceHistoryChart";
 
 interface DealDetailClientProps {
   deal: Deal;
@@ -232,6 +233,10 @@ export function DealDetailClient({
                 </ul>
               </div>
             )}
+
+            <div className="mb-6">
+              <PriceHistoryChart deal={deal} />
+            </div>
 
             <div className="mt-auto pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-slate-400">

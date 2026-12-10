@@ -48,6 +48,21 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/guides" className="hover:text-white transition">
+                  Buying Guides
+                </Link>
+              </li>
+              <li>
+                <Link href="/store/amazon" className="hover:text-white transition">
+                  Amazon Deals
+                </Link>
+              </li>
+              <li>
+                <Link href="/store/flipkart" className="hover:text-white transition">
+                  Flipkart Deals
+                </Link>
+              </li>
+              <li>
                 <Link href="/about" className="hover:text-white transition">
                   About Us
                 </Link>

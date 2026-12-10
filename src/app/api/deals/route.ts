@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
       originalPrice: originalPrice > dealPrice ? originalPrice : dealPrice,
       dealPrice,
       discountPercent: calculateDiscount(originalPrice, dealPrice),
+      priceHistory: [{ date: now.slice(0, 10), price: dealPrice }],
       primaryStore: body.primaryStore || "Amazon",
       primaryUrl,
       fallbackStore: body.fallbackStore || undefined,

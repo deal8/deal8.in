@@ -28,12 +28,22 @@ export async function PATCH(
   const dealPrice =
     body.dealPrice !== undefined ? Number(body.dealPrice) : existing.dealPrice;
 
+  const today = new Date().toISOString().slice(0, 10);
+  const prevHistory = existing.priceHistory || [
+    { date: existing.createdAt.slice(0, 10), price: existing.dealPrice },
+  ];
+  const nextHistory =
+    dealPrice !== existing.dealPrice
+      ? [...prevHistory, { date: today, price: dealPrice }].slice(-30)
+      : prevHistory;
+
   const updated = {
     ...existing,
     ...body,
     originalPrice,
     dealPrice,
     discountPercent: calculateDiscount(originalPrice, dealPrice),
+    priceHistory: nextHistory,
     updatedAt: new Date().toISOString(),
   };
 

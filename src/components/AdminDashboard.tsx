@@ -19,10 +19,12 @@ import {
   MessageSquareShare,
   Pencil,
   Plus,
+  Send,
   Settings as SettingsIcon,
   ShoppingBag,
   Sparkles,
   Trash2,
+  UploadCloud,
   X,
 } from "lucide-react";
 import {
@@ -144,6 +146,10 @@ export function AdminDashboard({
   const [healthResults, setHealthResults] = useState<
     { dealId: string; title: string; store: string; healthy: boolean; note: string }[]
   >([]);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkUrls, setBulkUrls] = useState("");
+  const [bulkImporting, setBulkImporting] = useState(false);
+  const [tgToast, setTgToast] = useState("");
 
   const loadAllData = useCallback(async () => {
     const [dealsRes, analyticsRes, settingsRes, subsRes] = await Promise.all([
@@ -407,6 +413,41 @@ export function AdminDashboard({
     a.download = "deal8-subscribers.csv";
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const postToTelegram = async (dealId: string) => {
+    setTgToast("Posting to Telegram...");
+    const res = await fetch("/api/admin/telegram", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dealId }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setTgToast("✓ Posted to Telegram channel!");
+    } else {
+      setTgToast(data.error || "Telegram post failed.");
+    }
+    setTimeout(() => setTgToast(""), 3500);
+  };
+
+  const handleBulkImport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBulkImporting(true);
+    try {
+      const res = await fetch("/api/admin/bulk-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ urls: bulkUrls }),
+      });
+      if (res.ok) {
+        setShowBulkImport(false);
+        setBulkUrls("");
+        await loadAllData();
+      }
+    } finally {
+      setBulkImporting(false);
+    }
   };
 
   if (!authenticated) {
@@ -716,6 +757,14 @@ export function AdminDashboard({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setShowBulkImport(true)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
+                >
+                  <UploadCloud className="w-4 h-4 text-orange-600" />
+                  <span>Bulk Import URLs</span>
+                </button>
+                <button
+                  type="button"
                   onClick={openAddDeal}
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold transition"
                 >
@@ -723,6 +772,12 @@ export function AdminDashboard({
                 </button>
               </div>
             </div>
+
+            {tgToast && (
+              <div className="px-4 py-2.5 bg-sky-50 border-b border-sky-200 text-xs font-semibold text-sky-900">
+                {tgToast}
+              </div>
+            )}
 
             {healthResults.length > 0 && (
               <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-2">
@@ -821,9 +876,17 @@ export function AdminDashboard({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setSocialDeal(deal)}
-                            title="Generate Telegram / WhatsApp Caption"
+                            onClick={() => postToTelegram(deal.id)}
+                            title="Auto-Post to Telegram Channel"
                             className="p-2 rounded-lg hover:bg-sky-50 text-sky-600 transition"
+                          >
+                            <Send className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSocialDeal(deal)}
+                            title="Generate Telegram / WhatsApp / Reels Caption"
+                            className="p-2 rounded-lg hover:bg-orange-50 text-orange-600 transition"
                           >
                             <MessageSquareShare className="w-4 h-4" />
                           </button>
@@ -1108,6 +1171,40 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setSettings({ ...settings, contactEmail: e.target.value })
                   }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Telegram Bot Token (Auto-Poster)
+                </label>
+                <input
+                  type="password"
+                  value={settings.telegramBotToken || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      telegramBotToken: e.target.value,
+                    })
+                  }
+                  placeholder="123456:ABC-DEF..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Telegram Channel Chat ID
+                </label>
+                <input
+                  type="text"
+                  value={settings.telegramChatId || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      telegramChatId: e.target.value,
+                    })
+                  }
+                  placeholder="@deal8in or -100..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
                 />
               </div>
@@ -1473,6 +1570,67 @@ export function AdminDashboard({
                 className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold transition"
               >
                 {savingDeal ? "Saving..." : "Save Deal"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* BULK URL IMPORT MODAL */}
+      {showBulkImport && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowBulkImport(false)}
+        >
+          <form
+            onSubmit={handleBulkImport}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-slate-900">
+                Bulk Import Product URLs (Up to 10)
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowBulkImport(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Paste Amazon, Flipkart, Myntra, Ajio, or Nykaa URLs (1 per line).
+              We&apos;ll extract titles, images, and categories automatically.
+            </p>
+            <textarea
+              rows={6}
+              required
+              value={bulkUrls}
+              onChange={(e) => setBulkUrls(e.target.value)}
+              placeholder={"https://www.amazon.in/dp/...\nhttps://www.flipkart.com/..."}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkImport(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={bulkImporting}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                {bulkImporting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Importing...
+                  </>
+                ) : (
+                  "Import Deals"
+                )}
               </button>
             </div>
           </form>

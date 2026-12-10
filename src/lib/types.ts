@@ -22,6 +22,11 @@ export type DealBadge =
   | "Flash Sale"
   | "Staff Pick";
 
+export interface PricePoint {
+  date: string;
+  price: number;
+}
+
 export interface Deal {
   id: string;
   slug: string;
@@ -33,6 +38,7 @@ export interface Deal {
   originalPrice: number;
   dealPrice: number;
   discountPercent: number;
+  priceHistory?: PricePoint[];
   primaryStore: StoreName;
   primaryUrl: string;
   fallbackStore?: StoreName;
@@ -80,6 +86,8 @@ export interface SiteSettings {
   cuelinksId: string;
   earnkaroTag: string;
   telegramChannelUrl: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
   whatsappChannelUrl: string;
   contactEmail: string;
 }
