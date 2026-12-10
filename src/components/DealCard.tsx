@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
+  Check,
   Clock,
   ExternalLink,
   Info,
@@ -30,6 +31,7 @@ interface DealCardProps {
 
 export function DealCard({ deal, onOpenDetails }: DealCardProps) {
   const [imgSrc, setImgSrc] = useState(deal.imageUrl || FALLBACK_IMG);
+  const [copiedCode, setCopiedCode] = useState(false);
   const { isSaved, toggleSave } = useSavedDeals();
   const saved = isSaved(deal.id);
   const isOutOfStock = deal.status === "out_of_stock";
@@ -99,10 +101,33 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
         </p>
 
         {deal.couponCode && (
-          <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-dashed border-amber-300 text-amber-800 text-xs font-medium w-fit">
-            <Tag className="w-3 h-3" />
-            Code: <span className="font-mono font-bold">{deal.couponCode}</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText(deal.couponCode!);
+              setCopiedCode(true);
+              setTimeout(() => setCopiedCode(false), 1800);
+            }}
+            title="Tap to copy coupon code"
+            className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-300 text-amber-800 text-xs font-medium w-fit transition"
+          >
+            {copiedCode ? (
+              <>
+                <Check className="w-3 h-3 text-emerald-600" />
+                <span className="font-bold text-emerald-700">
+                  Copied {deal.couponCode}
+                </span>
+              </>
+            ) : (
+              <>
+                <Tag className="w-3 h-3" />
+                <span>
+                  Code:{" "}
+                  <span className="font-mono font-bold">{deal.couponCode}</span>
+                </span>
+              </>
+            )}
+          </button>
         )}
 
         <div className="mt-auto pt-3 border-t border-slate-100">

@@ -28,6 +28,7 @@ interface HomeClientProps {
   telegramUrl: string;
   initialCollectionSlug?: string;
   initialStoreFilter?: "All" | StoreName;
+  storePageTitle?: string;
 }
 
 const STORES: ("All" | StoreName)[] = [
@@ -61,6 +62,7 @@ export function HomeClient({
   telegramUrl,
   initialCollectionSlug,
   initialStoreFilter = "All",
+  storePageTitle,
 }: HomeClientProps) {
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [total, setTotal] = useState<number>(initialTotal);
@@ -202,6 +204,22 @@ export function HomeClient({
             </h1>
             <p className="text-white/90 text-sm sm:text-base max-w-2xl">
               {activeCollection.subtitle}
+            </p>
+          </section>
+        ) : storePageTitle ? (
+          <section className="rounded-3xl bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 sm:p-10 shadow-md">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-xs font-semibold bg-white/15 hover:bg-white/25 px-3 py-1 rounded-full mb-4 transition"
+            >
+              ← Back to All Deals
+            </Link>
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight mb-2">
+              {storePageTitle}
+            </h1>
+            <p className="text-slate-300 text-sm sm:text-base max-w-2xl">
+              Verified price drops, active coupons, and multi-store fallback
+              links updated hourly.
             </p>
           </section>
         ) : (

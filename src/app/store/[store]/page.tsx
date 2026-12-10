@@ -82,6 +82,7 @@ export default async function StoreHubPage({
       collections={db.collections}
       telegramUrl={db.settings.telegramChannelUrl}
       initialStoreFilter={storeName}
+      storePageTitle={`Today's Best ${storeName} Deals & Offers`}
     />
   );
 }
