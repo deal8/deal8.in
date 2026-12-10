@@ -270,38 +270,6 @@ export function HomeClient({
                 </div>
               </div>
             </section>
-
-            {collections.length > 0 && (
-              <section>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-orange-500" />
-                    Curated Collections
-                  </h2>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {collections.map((col) => (
-                    <Link
-                      key={col.id}
-                      href={`/collections/${col.slug}`}
-                      className={`group rounded-2xl p-4 bg-gradient-to-br ${col.accentColor} text-white shadow-xs hover:shadow-md transition flex flex-col justify-between min-h-[104px]`}
-                    >
-                      <div>
-                        <h3 className="font-bold text-sm sm:text-base leading-snug">
-                          {col.title}
-                        </h3>
-                        <p className="text-xs text-white/85 line-clamp-1 mt-0.5">
-                          {col.subtitle}
-                        </p>
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold mt-3 group-hover:translate-x-0.5 transition-transform">
-                        Explore picks <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
           </>
         )}
 
@@ -462,6 +430,38 @@ export function HomeClient({
             </>
           )}
         </section>
+
+        {!activeCollection && collections.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-orange-500" />
+                Curated Collections
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {collections.map((col) => (
+                <Link
+                  key={col.id}
+                  href={`/collections/${col.slug}`}
+                  className={`group rounded-2xl p-4 bg-gradient-to-br ${col.accentColor} text-white shadow-xs hover:shadow-md transition flex flex-col justify-between min-h-[104px]`}
+                >
+                  <div>
+                    <h3 className="font-bold text-sm sm:text-base leading-snug">
+                      {col.title}
+                    </h3>
+                    <p className="text-xs text-white/85 line-clamp-1 mt-0.5">
+                      {col.subtitle}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold mt-3 group-hover:translate-x-0.5 transition-transform">
+                    Explore picks <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <AlertSubscribeBox />
       </main>
