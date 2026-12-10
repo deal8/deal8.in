@@ -7,10 +7,12 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center text-white">
-                <Flame className="w-4 h-4" />
-              </div>
+            <div className="flex items-center gap-2.5 mb-3">
+              <img
+                src="/logo.svg"
+                alt="deal8.in logo"
+                className="w-8 h-8 rounded-lg"
+              />
               <span className="text-lg font-bold text-white">deal8.in</span>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed">

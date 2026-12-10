@@ -488,9 +488,11 @@ export function AdminDashboard({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center">
-                <Flame className="w-4 h-4 text-white" />
-              </div>
+              <img
+                src="/logo.svg"
+                alt="deal8.in logo"
+                className="w-8 h-8 rounded-lg"
+              />
               <span className="font-extrabold text-base">deal8.in</span>
             </Link>
             <span className="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-medium">
