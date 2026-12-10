@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { readDb } from "@/lib/db";
+import { queryDealsFeed } from "@/lib/feed";
 import { HomeClient } from "@/components/HomeClient";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,17 @@ export default async function CollectionPage({
     notFound();
   }
 
-  const visibleDeals = db.deals.filter((d) => d.status !== "expired");
+  const feed = queryDealsFeed(db.deals, {
+    page: 1,
+    limit: 12,
+    collection: slug,
+  });
 
   return (
     <HomeClient
-      initialDeals={visibleDeals}
+      initialDeals={feed.deals}
+      initialTotal={feed.total}
+      initialHasMore={feed.hasMore}
       collections={db.collections}
       telegramUrl={db.settings.telegramChannelUrl}
       initialCollectionSlug={slug}

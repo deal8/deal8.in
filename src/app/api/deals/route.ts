@@ -2,18 +2,45 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount, slugify } from "@/lib/affiliate";
+import { queryDealsFeed } from "@/lib/feed";
 import { Deal } from "@/lib/types";
 
 export async function GET(req: NextRequest) {
   const db = readDb();
-  const includeAll = req.nextUrl.searchParams.get("all") === "1";
+  const sp = req.nextUrl.searchParams;
+  const includeAll = sp.get("all") === "1";
 
-  const deals = includeAll
-    ? db.deals
-    : db.deals.filter((d) => d.status !== "expired");
+  if (includeAll) {
+    const isAdmin = await isAdminAuthenticated();
+    const deals = isAdmin
+      ? db.deals
+      : db.deals.filter((d) => d.status !== "expired");
+    return NextResponse.json({
+      deals,
+      total: deals.length,
+      collections: db.collections,
+      settings: {
+        siteName: db.settings.siteName,
+        telegramChannelUrl: db.settings.telegramChannelUrl,
+        whatsappChannelUrl: db.settings.whatsappChannelUrl,
+        contactEmail: db.settings.contactEmail,
+      },
+    });
+  }
+
+  const feed = queryDealsFeed(db.deals, {
+    page: Number(sp.get("page") || 1),
+    limit: Number(sp.get("limit") || 12),
+    store: sp.get("store") || "All",
+    category: sp.get("category") || "All",
+    budget: sp.get("budget") || "all",
+    sort: sp.get("sort") || "newest",
+    q: sp.get("q") || "",
+    collection: sp.get("collection") || "",
+  });
 
   return NextResponse.json({
-    deals,
+    ...feed,
     collections: db.collections,
     settings: {
       siteName: db.settings.siteName,

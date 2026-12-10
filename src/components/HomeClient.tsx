@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Flame,
+  Loader2,
   SlidersHorizontal,
   Sparkles,
   TrendingDown,
 } from "lucide-react";
 import { CategoryName, Collection, Deal, StoreName } from "@/lib/types";
-import { computeDealScore } from "@/lib/intelligence";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { DealCard } from "./DealCard";
@@ -20,9 +20,12 @@ import { AlertSubscribeBox } from "./AlertSubscribeBox";
 
 interface HomeClientProps {
   initialDeals: Deal[];
+  initialTotal: number;
+  initialHasMore: boolean;
   collections: Collection[];
   telegramUrl: string;
   initialCollectionSlug?: string;
+  initialStoreFilter?: "All" | StoreName;
 }
 
 const STORES: ("All" | StoreName)[] = [
@@ -50,12 +53,23 @@ type SortOption = "newest" | "score" | "popular" | "discount" | "price_asc";
 
 export function HomeClient({
   initialDeals,
+  initialTotal,
+  initialHasMore,
   collections,
   telegramUrl,
   initialCollectionSlug,
+  initialStoreFilter = "All",
 }: HomeClientProps) {
+  const [deals, setDeals] = useState<Deal[]>(initialDeals);
+  const [total, setTotal] = useState<number>(initialTotal);
+  const [page, setPage] = useState<number>(1);
+  const [hasMore, setHasMore] = useState<boolean>(initialHasMore);
+  const [loadingFeed, setLoadingFeed] = useState<boolean>(false);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStore, setSelectedStore] = useState<"All" | StoreName>("All");
+  const [selectedStore, setSelectedStore] =
+    useState<"All" | StoreName>(initialStoreFilter);
   const [selectedCategory, setSelectedCategory] = useState<
     "All" | CategoryName
   >("All");
@@ -63,6 +77,8 @@ export function HomeClient({
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const [noticeBanner, setNoticeBanner] = useState(false);
+
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
     if (
@@ -74,74 +90,69 @@ export function HomeClient({
     }
   }, []);
 
+  const fetchDealsPage = async (
+    targetPage: number,
+    append: boolean,
+    opts?: {
+      q?: string;
+      store?: string;
+      category?: string;
+      budget?: string;
+      sort?: string;
+    }
+  ) => {
+    if (append) setLoadingMore(true);
+    else setLoadingFeed(true);
+
+    try {
+      const params = new URLSearchParams({
+        page: String(targetPage),
+        limit: "12",
+        store: opts?.store ?? selectedStore,
+        category: opts?.category ?? selectedCategory,
+        budget: opts?.budget ?? budgetFilter,
+        sort: opts?.sort ?? sortBy,
+        q: opts?.q ?? searchQuery,
+      });
+      if (initialCollectionSlug) {
+        params.set("collection", initialCollectionSlug);
+      }
+
+      const res = await fetch(`/api/deals?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDeals((prev) =>
+          append ? [...prev, ...(data.deals || [])] : data.deals || []
+        );
+        setTotal(data.total ?? 0);
+        setPage(data.page ?? targetPage);
+        setHasMore(Boolean(data.hasMore));
+      }
+    } finally {
+      setLoadingFeed(false);
+      setLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchDealsPage(1, false);
+    }, 220);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, selectedStore, selectedCategory, budgetFilter, sortBy]);
+
   const activeCollection = collections.find(
     (c) => c.slug === initialCollectionSlug
   );
 
-  const filteredDeals = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    const list = initialDeals.filter((deal) => {
-      if (
-        initialCollectionSlug &&
-        !deal.collections.includes(initialCollectionSlug)
-      ) {
-        return false;
-      }
-
-      if (
-        selectedStore !== "All" &&
-        deal.primaryStore !== selectedStore &&
-        deal.fallbackStore !== selectedStore
-      ) {
-        return false;
-      }
-
-      if (
-        selectedCategory !== "All" &&
-        deal.category !== selectedCategory
-      ) {
-        return false;
-      }
-
-      if (budgetFilter === "under499" && deal.dealPrice > 499) return false;
-      if (budgetFilter === "under999" && deal.dealPrice > 999) return false;
-      if (budgetFilter === "under1999" && deal.dealPrice > 1999) return false;
-      if (budgetFilter === "off50" && deal.discountPercent < 50) return false;
-
-      if (q) {
-        const haystack =
-          `${deal.title} ${deal.description} ${deal.category} ${deal.primaryStore} ${deal.collections.join(" ")}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortBy === "score")
-        return computeDealScore(b).score - computeDealScore(a).score;
-      if (sortBy === "popular") return (b.clicks || 0) - (a.clicks || 0);
-      if (sortBy === "discount")
-        return b.discountPercent - a.discountPercent;
-      if (sortBy === "price_asc") return a.dealPrice - b.dealPrice;
-      return (
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    });
-  }, [
-    initialDeals,
-    initialCollectionSlug,
-    searchQuery,
-    selectedStore,
-    selectedCategory,
-    budgetFilter,
-    sortBy,
-  ]);
-
   const resetFilters = () => {
     setSearchQuery("");
-    setSelectedStore("All");
+    setSelectedStore(initialStoreFilter);
     setSelectedCategory("All");
     setBudgetFilter("all");
     setSortBy("newest");
@@ -171,6 +182,7 @@ export function HomeClient({
             </button>
           </div>
         )}
+
         {activeCollection ? (
           <section
             className={`rounded-3xl bg-gradient-to-r ${activeCollection.accentColor} text-white p-6 sm:p-10 shadow-md`}
@@ -190,7 +202,6 @@ export function HomeClient({
           </section>
         ) : (
           <>
-            {/* Hero */}
             <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-6 sm:p-10 relative overflow-hidden shadow-md">
               <div className="relative z-10 max-w-2xl">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-xs font-semibold mb-4">
@@ -230,7 +241,6 @@ export function HomeClient({
               </div>
             </section>
 
-            {/* Featured Collections */}
             {collections.length > 0 && (
               <section>
                 <div className="flex items-center justify-between mb-3">
@@ -340,7 +350,7 @@ export function HomeClient({
             ))}
 
             {(searchQuery ||
-              selectedStore !== "All" ||
+              selectedStore !== initialStoreFilter ||
               selectedCategory !== "All" ||
               budgetFilter !== "all") && (
               <button
@@ -358,12 +368,17 @@ export function HomeClient({
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              {filteredDeals.length}{" "}
-              {filteredDeals.length === 1 ? "Deal" : "Deals"} Available
+              Showing {deals.length} of {total}{" "}
+              {total === 1 ? "Deal" : "Deals"}
             </h2>
+            {loadingFeed && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-600">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Updating...
+              </span>
+            )}
           </div>
 
-          {filteredDeals.length === 0 ? (
+          {deals.length === 0 && !loadingFeed ? (
             <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center">
               <p className="text-slate-700 font-semibold mb-2">
                 No matching deals found right now.
@@ -380,15 +395,41 @@ export function HomeClient({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              {filteredDeals.map((deal) => (
-                <DealCard
-                  key={deal.id}
-                  deal={deal}
-                  onOpenDetails={(d) => setActiveDeal(d)}
-                />
-              ))}
-            </div>
+            <>
+              <div
+                className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 transition-opacity ${
+                  loadingFeed ? "opacity-60" : "opacity-100"
+                }`}
+              >
+                {deals.map((deal) => (
+                  <DealCard
+                    key={deal.id}
+                    deal={deal}
+                    onOpenDetails={(d) => setActiveDeal(d)}
+                  />
+                ))}
+              </div>
+
+              {hasMore && (
+                <div className="mt-8 text-center">
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={() => fetchDealsPage(page + 1, true)}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold transition shadow-xs"
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" /> Loading
+                        more...
+                      </>
+                    ) : (
+                      `Load More Deals (${total - deals.length} remaining)`
+                    )}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
 

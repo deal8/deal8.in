@@ -153,6 +153,7 @@ export function AdminDashboard({
   const [tgToast, setTgToast] = useState("");
   const [syncingCuelinks, setSyncingCuelinks] = useState(false);
   const [refreshingDeals, setRefreshingDeals] = useState(false);
+  const [cleaningOld, setCleaningOld] = useState(false);
   const [restoreMsg, setRestoreMsg] = useState("");
 
   const loadAllData = useCallback(async () => {
@@ -489,6 +490,21 @@ export function AdminDashboard({
     } finally {
       setRefreshingDeals(false);
       setTimeout(() => setTgToast(""), 4500);
+    }
+  };
+
+  const cleanOldDeals = async () => {
+    setCleaningOld(true);
+    try {
+      const res = await fetch("/api/admin/cleanup", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setTgToast(`✓ Archived ${data.archivedCount} deals older than 14 days.`);
+        await loadAllData();
+      }
+    } finally {
+      setCleaningOld(false);
+      setTimeout(() => setTgToast(""), 4000);
     }
   };
 
@@ -841,6 +857,15 @@ export function AdminDashboard({
                 >
                   <Download className="w-4 h-4 text-emerald-600" />
                   <span>Sync Cuelinks</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={cleaningOld}
+                  onClick={cleanOldDeals}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
+                >
+                  <Trash2 className="w-4 h-4 text-rose-500" />
+                  <span>Archive Old (&gt;14d)</span>
                 </button>
                 <button
                   type="button"

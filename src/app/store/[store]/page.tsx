@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readDb } from "@/lib/db";
+import { queryDealsFeed } from "@/lib/feed";
 import { StoreName } from "@/lib/types";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -43,13 +44,13 @@ export default async function StoreHubPage({
   if (!storeName) notFound();
 
   const db = readDb();
-  const storeDeals = db.deals.filter(
-    (d) =>
-      d.status !== "expired" &&
-      (d.primaryStore === storeName || d.fallbackStore === storeName)
-  );
+  const feed = queryDealsFeed(db.deals, {
+    page: 1,
+    limit: 12,
+    store: storeName,
+  });
 
-  if (storeDeals.length === 0) {
+  if (feed.total === 0) {
     return (
       <div className="min-h-screen flex flex-col bg-slate-50">
         <Navbar telegramUrl={db.settings.telegramChannelUrl} />
@@ -75,9 +76,12 @@ export default async function StoreHubPage({
 
   return (
     <HomeClient
-      initialDeals={storeDeals}
+      initialDeals={feed.deals}
+      initialTotal={feed.total}
+      initialHasMore={feed.hasMore}
       collections={db.collections}
       telegramUrl={db.settings.telegramChannelUrl}
+      initialStoreFilter={storeName}
     />
   );
 }
