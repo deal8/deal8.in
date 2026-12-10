@@ -22,6 +22,12 @@ export async function GET() {
       (storeClicks[deal.primaryStore] || 0) + (deal.clicks || 0);
   }
 
+  const sourceClicks: Record<string, number> = {};
+  for (const click of db.clicks) {
+    const src = click.source || "website";
+    sourceClicks[src] = (sourceClicks[src] || 0) + 1;
+  }
+
   const topDeals = [...db.deals]
     .sort((a, b) => (b.clicks || 0) - (a.clicks || 0))
     .slice(0, 5);
@@ -38,6 +44,7 @@ export async function GET() {
       openReportsCount: openReports.length,
     },
     storeClicks,
+    sourceClicks,
     topDeals,
     recentClicks: db.clicks.slice(0, 20),
     reports: db.reports.slice(0, 50),

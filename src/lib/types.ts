@@ -67,6 +67,7 @@ export interface ClickLog {
   dealId: string;
   dealTitle: string;
   store: string;
+  source?: string;
   timestamp: string;
   referrer?: string;
 }

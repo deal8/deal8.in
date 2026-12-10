@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  Bookmark,
   Clock,
   ExternalLink,
   Info,
@@ -13,6 +14,7 @@ import {
 import { Deal } from "@/lib/types";
 import { formatINR, formatRelativeTime } from "@/lib/affiliate";
 import { computeDealScore } from "@/lib/intelligence";
+import { useSavedDeals } from "@/lib/savedDeals";
 import { StoreBadge } from "./StoreBadge";
 
 const FALLBACK_IMG =
@@ -28,6 +30,8 @@ interface DealCardProps {
 
 export function DealCard({ deal, onOpenDetails }: DealCardProps) {
   const [imgSrc, setImgSrc] = useState(deal.imageUrl || FALLBACK_IMG);
+  const { isSaved, toggleSave } = useSavedDeals();
+  const saved = isSaved(deal.id);
   const isOutOfStock = deal.status === "out_of_stock";
   const isExpired = deal.status === "expired";
   const dealScore = computeDealScore(deal);
@@ -133,6 +137,19 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
               <span>Grab Deal</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
+
+            <button
+              type="button"
+              onClick={() => toggleSave(deal.id)}
+              aria-label={saved ? "Remove from saved" : "Save deal"}
+              className={`p-2.5 rounded-xl border transition ${
+                saved
+                  ? "border-orange-300 bg-orange-50 text-orange-600"
+                  : "border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <Bookmark className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
+            </button>
 
             <button
               type="button"

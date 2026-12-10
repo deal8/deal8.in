@@ -2,6 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { buildAffiliateUrl } from "@/lib/affiliate";
 
+function resolveTrafficSource(req: NextRequest): string {
+  const srcParam =
+    req.nextUrl.searchParams.get("src") ||
+    req.nextUrl.searchParams.get("utm_source");
+  if (srcParam) {
+    return srcParam.trim().toLowerCase().slice(0, 32);
+  }
+
+  const ref = (req.headers.get("referer") || "").toLowerCase();
+  if (!ref) return "direct";
+  if (ref.includes("deal8.in") || ref.includes("localhost")) return "website";
+  if (ref.includes("instagram.com") || ref.includes("l.instagram.com"))
+    return "instagram";
+  if (ref.includes("t.me") || ref.includes("telegram")) return "telegram";
+  if (ref.includes("youtube.com") || ref.includes("youtu.be"))
+    return "youtube";
+  if (ref.includes("google.")) return "google";
+  return "referral";
+}
+
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> }
@@ -27,17 +47,18 @@ export async function GET(
     db.settings
   );
 
-  // Log click atomically
+  const source = resolveTrafficSource(req);
+
   deal.clicks = (deal.clicks || 0) + 1;
   db.clicks.unshift({
     id: `clk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     dealId: deal.id,
     dealTitle: deal.title,
     store: targetStore,
+    source,
     timestamp: new Date().toISOString(),
     referrer: req.headers.get("referer") || "direct",
   });
-  // Keep latest 500 click logs
   if (db.clicks.length > 500) {
     db.clicks = db.clicks.slice(0, 500);
   }

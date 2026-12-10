@@ -5,6 +5,28 @@ import {
   isAdminAuthenticated,
 } from "@/lib/auth";
 
+interface AttemptRecord {
+  attempts: number;
+  lockedUntil: number;
+}
+
+const globalForAuth = globalThis as unknown as {
+  __deal8AuthAttempts?: Map<string, AttemptRecord>;
+};
+
+const authAttempts =
+  globalForAuth.__deal8AuthAttempts || new Map<string, AttemptRecord>();
+globalForAuth.__deal8AuthAttempts = authAttempts;
+
+const MAX_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 15 * 60 * 1000;
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
+
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
   return NextResponse.json({ authenticated });
@@ -12,15 +34,51 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const now = Date.now();
+    const record = authAttempts.get(ip);
+
+    if (record && record.lockedUntil > now) {
+      const minsLeft = Math.ceil((record.lockedUntil - now) / 60000);
+      return NextResponse.json(
+        {
+          error: `Too many failed attempts. Locked for ${minsLeft} minute(s).`,
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const pin = String(body?.pin || "").trim();
 
     if (pin !== getAdminPin()) {
+      const prevAttempts =
+        record && record.lockedUntil <= now ? record.attempts : 0;
+      const nextAttempts = prevAttempts + 1;
+      const lockedUntil =
+        nextAttempts >= MAX_ATTEMPTS ? now + LOCK_DURATION_MS : 0;
+
+      authAttempts.set(ip, { attempts: nextAttempts, lockedUntil });
+
+      if (lockedUntil > now) {
+        return NextResponse.json(
+          {
+            error:
+              "Too many failed attempts. Admin login locked for 15 minutes.",
+          },
+          { status: 429 }
+        );
+      }
+
       return NextResponse.json(
-        { error: "Invalid Admin PIN. Try again." },
+        {
+          error: `Invalid Admin PIN (${MAX_ATTEMPTS - nextAttempts} attempts left).`,
+        },
         { status: 401 }
       );
     }
+
+    authAttempts.delete(ip);
 
     const res = NextResponse.json({ authenticated: true });
     res.cookies.set(ADMIN_COOKIE_NAME, `verified_${getAdminPin()}`, {

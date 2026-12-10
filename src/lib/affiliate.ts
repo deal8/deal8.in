@@ -1,7 +1,18 @@
 import { Deal, SiteSettings } from "./types";
 
+const ALREADY_MONETIZED_HOSTS = [
+  "linksredirect.com",
+  "ekaro.in",
+  "earnkaro.com",
+  "fkrt.it",
+  "amzn.to",
+  "bitli.in",
+  "admitad.com",
+];
+
 /**
- * Appends affiliate tracking parameters cleanly without breaking existing query strings.
+ * Appends affiliate tracking parameters cleanly without breaking existing query strings
+ * or double-wrapping already-monetized shortlinks.
  */
 export function buildAffiliateUrl(
   rawUrl: string,
@@ -10,16 +21,28 @@ export function buildAffiliateUrl(
 ): string {
   try {
     const url = new URL(rawUrl);
+    const host = url.hostname.toLowerCase();
 
     if (
       store === "Amazon" ||
-      url.hostname.includes("amazon.in") ||
-      url.hostname.includes("amazon.com")
+      host.includes("amazon.in") ||
+      host.includes("amazon.com")
     ) {
       if (settings.amazonTag && !url.searchParams.has("tag")) {
         url.searchParams.set("tag", settings.amazonTag);
       }
       return url.toString();
+    }
+
+    const isAlreadyMonetized =
+      ALREADY_MONETIZED_HOSTS.some((h) => host.includes(h)) ||
+      url.searchParams.has("affid") ||
+      url.searchParams.has("tag");
+
+    if (!isAlreadyMonetized && settings.cuelinksId) {
+      return `https://linksredirect.com/?cid=${encodeURIComponent(
+        settings.cuelinksId
+      )}&source=linkkit&url=${encodeURIComponent(url.toString())}`;
     }
 
     return url.toString();
@@ -66,7 +89,8 @@ export function generateSocialCaption(
   deal: Deal,
   baseUrl: string = "https://deal8.in"
 ): { telegram: string; whatsapp: string; reels: string } {
-  const link = `${baseUrl}/go/${deal.slug}`;
+  const tgLink = `${baseUrl}/go/${deal.slug}?src=telegram`;
+  const waLink = `${baseUrl}/go/${deal.slug}?src=whatsapp`;
   const pageLink = `${baseUrl}/deal/${deal.slug}`;
   const couponLine = deal.couponCode ? `\n🎟️ Coupon: ${deal.couponCode}` : "";
   const storeTag = `#${deal.primaryStore}`;
@@ -76,7 +100,7 @@ export function generateSocialCaption(
 💰 Deal Price: ${formatINR(deal.dealPrice)} (MRP ${formatINR(deal.originalPrice)} • ${deal.discountPercent}% OFF)
 🏪 Store: ${deal.primaryStore}${couponLine}
 
-👉 Grab Deal: ${link}
+👉 Grab Deal: ${tgLink}
 📄 Full Specs: ${pageLink}
 
 ⚡ Price & stock can change fast! ${storeTag} #DealsIndia`;
@@ -84,7 +108,7 @@ export function generateSocialCaption(
   const whatsapp = `*${deal.title}*
 ✅ Now at *${formatINR(deal.dealPrice)}* (MRP ${formatINR(deal.originalPrice)} - ${deal.discountPercent}% OFF) on *${deal.primaryStore}*${couponLine}
 
-🔗 Buy here: ${link}`;
+🔗 Buy here: ${waLink}`;
 
   const reels = `🎬 [HOOK - 0-3s]:
 "Bhai ${formatINR(deal.originalPrice)} ki cheez sirf ${formatINR(deal.dealPrice)} mein mil rahi hai — ${deal.discountPercent}% OFF!"

@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Bookmark,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   ExternalLink,
   Flag,
+  MessageCircle,
   MousePointerClick,
   Share2,
   Sparkles,
@@ -17,6 +19,7 @@ import {
 import { Deal } from "@/lib/types";
 import { formatINR, formatRelativeTime } from "@/lib/affiliate";
 import { computeDealScore } from "@/lib/intelligence";
+import { useSavedDeals } from "@/lib/savedDeals";
 import { StoreBadge } from "./StoreBadge";
 import { DealCard } from "./DealCard";
 import { DealModal } from "./DealModal";
@@ -44,9 +47,14 @@ export function DealDetailClient({
   >("Expired");
   const [reportSent, setReportSent] = useState(false);
   const [modalDeal, setModalDeal] = useState<Deal | null>(null);
+  const { isSaved, toggleSave } = useSavedDeals();
+  const saved = isSaved(deal.id);
 
   const dealScore = computeDealScore(deal);
   const savings = Math.max(0, deal.originalPrice - deal.dealPrice);
+  const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
+    `${deal.title} at ${formatINR(deal.dealPrice)} (${deal.discountPercent}% OFF) on ${deal.primaryStore} — https://deal8.in/deal/${deal.slug}`
+  )}`;
 
   const copyCoupon = async () => {
     if (!deal.couponCode) return;
@@ -202,6 +210,31 @@ export function DealDetailClient({
                   <ExternalLink className="w-4 h-4" />
                 </a>
               )}
+
+              <a
+                href={whatsappShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-sm font-semibold transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span className="text-xs font-bold">WhatsApp</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => toggleSave(deal.id)}
+                className={`inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl border text-sm font-medium transition ${
+                  saved
+                    ? "border-orange-300 bg-orange-50 text-orange-700"
+                    : "border-slate-200 hover:bg-slate-100 text-slate-700"
+                }`}
+              >
+                <Bookmark className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
+                <span className="text-xs font-semibold">
+                  {saved ? "Saved" : "Save"}
+                </span>
+              </button>
 
               <button
                 type="button"

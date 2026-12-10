@@ -2,9 +2,28 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "deal8.in — Verified Daily Deals, Price Drops & Curated Finds",
+  metadataBase: new URL("https://deal8.in"),
+  title: {
+    default: "deal8.in — Verified Daily Deals, Price Drops & Curated Finds",
+    template: "%s",
+  },
   description:
-    "Discover verified daily deals, flash sales, and curated product picks across Amazon, Flipkart, Myntra, Ajio, and Nykaa.",
+    "Discover verified daily deals, 30-day price history checks, and curated product picks across Amazon, Flipkart, Myntra, Ajio, and Nykaa.",
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "https://deal8.in",
+    siteName: "deal8.in",
+    title: "deal8.in — Verified Daily Deals & Price Drops",
+    description:
+      "Handpicked Indian e-commerce deals with 30-day price history and multi-store comparison.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "deal8.in — Verified Daily Deals & Price Drops",
+    description:
+      "Handpicked Indian e-commerce deals across Amazon, Flipkart, Myntra, Ajio & Nykaa.",
+  },
 };
 
 export default function RootLayout({

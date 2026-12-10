@@ -57,12 +57,14 @@ interface AnalyticsData {
     openReportsCount: number;
   };
   storeClicks: Record<string, number>;
+  sourceClicks?: Record<string, number>;
   topDeals: Deal[];
   recentClicks: {
     id: string;
     dealId: string;
     dealTitle: string;
     store: string;
+    source?: string;
     timestamp: string;
   }[];
   reports: DealReport[];
@@ -784,6 +786,38 @@ export function AdminDashboard({
               </div>
             </div>
 
+            {/* Traffic Sources Breakdown */}
+            {analytics.sourceClicks &&
+              Object.keys(analytics.sourceClicks).length > 0 && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-bold text-slate-900">
+                      Clicks by Traffic Source (Recent {analytics.recentClicks.length}+ Logs)
+                    </h2>
+                    <span className="text-[11px] text-slate-400">
+                      Use ?src=reels / ?src=telegram
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(analytics.sourceClicks)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([src, count]) => (
+                        <div
+                          key={src}
+                          className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <span className="font-bold uppercase text-slate-800">
+                            {src}
+                          </span>
+                          <span className="ml-2 font-extrabold text-orange-600">
+                            {count}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
             {/* Recent Click Activity */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5">
               <h2 className="font-bold text-slate-900 mb-3">
@@ -799,6 +833,11 @@ export function AdminDashboard({
                       {c.dealTitle}
                     </span>
                     <div className="flex items-center gap-3 shrink-0 text-slate-500">
+                      {c.source && (
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold uppercase text-slate-600">
+                          {c.source}
+                        </span>
+                      )}
                       <span className="font-semibold text-slate-700">
                         {c.store}
                       </span>
