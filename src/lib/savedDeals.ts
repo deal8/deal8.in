@@ -1,42 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "deal8_saved_deals";
 const EVENT_NAME = "deal8-saved-changed";
+const EMPTY_IDS: string[] = [];
 
-function readSavedIds(): string[] {
-  if (typeof window === "undefined") return [];
+let cachedRaw: string | null = null;
+let cachedParsed: string[] = EMPTY_IDS;
+
+function getSnapshot(): string[] {
+  if (typeof window === "undefined") return EMPTY_IDS;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (raw === cachedRaw) return cachedParsed;
+    cachedRaw = raw;
+    const parsed = raw ? JSON.parse(raw) : EMPTY_IDS;
+    cachedParsed = Array.isArray(parsed) ? parsed : EMPTY_IDS;
+    return cachedParsed;
   } catch {
-    return [];
+    return EMPTY_IDS;
   }
 }
 
-export function useSavedDeals() {
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+function getServerSnapshot(): string[] {
+  return EMPTY_IDS;
+}
 
-  useEffect(() => {
-    setSavedIds(readSavedIds());
-    const sync = () => setSavedIds(readSavedIds());
-    window.addEventListener(EVENT_NAME, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(EVENT_NAME, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
+function subscribe(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(EVENT_NAME, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(EVENT_NAME, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export function useSavedDeals() {
+  const savedIds = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot
+  );
 
   const toggleSave = (dealId: string) => {
-    const current = readSavedIds();
+    const current = getSnapshot();
     const next = current.includes(dealId)
       ? current.filter((id) => id !== dealId)
       : [dealId, ...current];
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSavedIds(next);
     window.dispatchEvent(new Event(EVENT_NAME));
   };
 

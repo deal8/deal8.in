@@ -47,22 +47,31 @@ export async function GET(
     db.settings
   );
 
-  const source = resolveTrafficSource(req);
+  const ua = (req.headers.get("user-agent") || "").toLowerCase();
+  const isBot =
+    /bot|crawler|spider|slurp|googlebot|bingbot|ahrefs|semrush|yandex|baidu/i.test(
+      ua
+    );
 
-  deal.clicks = (deal.clicks || 0) + 1;
-  db.clicks.unshift({
-    id: `clk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    dealId: deal.id,
-    dealTitle: deal.title,
-    store: targetStore,
-    source,
-    timestamp: new Date().toISOString(),
-    referrer: req.headers.get("referer") || "direct",
-  });
-  if (db.clicks.length > 500) {
-    db.clicks = db.clicks.slice(0, 500);
+  if (!isBot) {
+    const source = resolveTrafficSource(req);
+    deal.clicks = (deal.clicks || 0) + 1;
+    db.clicks.unshift({
+      id: `clk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      dealId: deal.id,
+      dealTitle: deal.title,
+      store: targetStore,
+      source,
+      timestamp: new Date().toISOString(),
+      referrer: req.headers.get("referer") || "direct",
+    });
+    if (db.clicks.length > 500) {
+      db.clicks = db.clicks.slice(0, 500);
+    }
+    writeDb(db);
   }
-  writeDb(db);
 
-  return NextResponse.redirect(destinationUrl, { status: 302 });
+  const response = NextResponse.redirect(destinationUrl, { status: 302 });
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
 }

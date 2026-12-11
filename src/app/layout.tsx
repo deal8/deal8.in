@@ -3,6 +3,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deal8.in"),
+  alternates: {
+    canonical: "/",
+  },
   title: {
     default: "deal8.in — Verified Daily Deals, Price Drops & Curated Finds",
     template: "%s",

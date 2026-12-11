@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
       );
       if (exists) continue;
 
-      let baseSlug = slugify(title) || `offer-${Date.now()}`;
+      const baseSlug = slugify(title) || `offer-${Date.now()}`;
       let finalSlug = baseSlug;
       let counter = 2;
       while (db.deals.some((d) => d.slug === finalSlug)) {

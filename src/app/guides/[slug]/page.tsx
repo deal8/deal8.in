@@ -24,6 +24,9 @@ export async function generateMetadata({
   return {
     title: `${guide.title} — deal8.in`,
     description: guide.subtitle,
+    alternates: {
+      canonical: `/guides/${guide.slug}`,
+    },
   };
 }
 
@@ -140,7 +143,7 @@ export default async function GuideDetailPage({
                       <a
                         href={`/go/${deal.slug}`}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel="nofollow sponsored noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold transition"
                       >
                         Grab Deal <ExternalLink className="w-3.5 h-3.5" />

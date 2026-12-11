@@ -13,7 +13,6 @@ import {
   Download,
   ExternalLink,
   Flag,
-  Flame,
   FolderKanban,
   Loader2,
   Lock,
@@ -196,9 +195,11 @@ export function AdminDashboard({
   }, []);
 
   useEffect(() => {
-    if (authenticated) {
-      loadAllData();
-    }
+    if (!authenticated) return;
+    const timer = setTimeout(() => {
+      void loadAllData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [authenticated, loadAllData]);
 
   const handleLogin = async (e: React.FormEvent) => {

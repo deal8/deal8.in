@@ -92,7 +92,8 @@ export function HomeClient({
       new URLSearchParams(window.location.search).get("notice") ===
         "deal-not-found"
     ) {
-      setNoticeBanner(true);
+      const t = setTimeout(() => setNoticeBanner(true), 0);
+      return () => clearTimeout(t);
     }
   }, []);
 

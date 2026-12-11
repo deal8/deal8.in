@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
     for (const url of rawLines) {
       const draft = await extractDealFromUrl(url);
-      let baseSlug = slugify(draft.title) || `deal-${Date.now()}`;
+      const baseSlug = slugify(draft.title) || `deal-${Date.now()}`;
       let finalSlug = baseSlug;
       let counter = 2;
       while (db.deals.some((d) => d.slug === finalSlug)) {

@@ -193,7 +193,7 @@ export function DealDetailClient({
               <a
                 href={`/go/${deal.slug}`}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="nofollow sponsored noopener noreferrer"
                 className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm sm:text-base font-bold transition shadow-sm"
               >
                 <span>Grab Deal on {deal.primaryStore}</span>
@@ -204,7 +204,7 @@ export function DealDetailClient({
                 <a
                   href={`/go/${deal.slug}?store=fallback`}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="nofollow sponsored noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl border border-slate-300 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition"
                 >
                   Compare on {deal.fallbackStore}

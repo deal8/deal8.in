@@ -31,6 +31,9 @@ export async function generateMetadata({
   return {
     title: `Today's Best ${storeName} Deals, Offers & Coupons — deal8.in`,
     description: `Browse verified ${storeName} price drops, flash deals, and active coupon codes updated hourly on deal8.in.`,
+    alternates: {
+      canonical: `/store/${store.toLowerCase()}`,
+    },
   };
 }
 
