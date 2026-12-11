@@ -1,9 +1,29 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readDb } from "@/lib/db";
 import { queryDealsFeed } from "@/lib/feed";
 import { HomeClient } from "@/components/HomeClient";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const db = readDb();
+  const col = db.collections.find((c) => c.slug === slug);
+  if (!col) return { title: "Collection Not Found — deal8.in" };
+
+  return {
+    title: `${col.title} — Curated Deals | deal8.in`,
+    description: col.subtitle || `Explore ${col.title} on deal8.in`,
+    alternates: {
+      canonical: `/collections/${col.slug}`,
+    },
+  };
+}
 
 export default async function CollectionPage({
   params,
