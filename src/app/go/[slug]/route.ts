@@ -33,7 +33,19 @@ export async function GET(
   const deal = db.deals.find((d) => d.slug === slug || d.id === slug);
 
   if (!deal) {
-    return NextResponse.redirect(new URL("/?notice=deal-not-found", req.url));
+    const proto = req.headers.get("x-forwarded-proto") || "https";
+    const host =
+      req.headers.get("x-forwarded-host") ||
+      req.headers.get("host") ||
+      "deal8.in";
+    const origin = host.includes("0.0.0.0")
+      ? "https://deal8.in"
+      : `${proto}://${host}`;
+    const res = NextResponse.redirect(`${origin}/?notice=deal-not-found`, {
+      status: 302,
+    });
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
   }
 
   const useFallback =
