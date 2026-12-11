@@ -297,49 +297,63 @@ export function detectStoreFromUrl(rawUrl: string): StoreName {
   return "D2C";
 }
 
-export function detectCategoryFromText(text: string): CategoryName {
+export function detectCategoryFromText(
+  text: string,
+  store?: StoreName
+): CategoryName {
   const lower = text.toLowerCase();
+
   if (
-    lower.includes("earbud") ||
-    lower.includes("headphone") ||
-    lower.includes("speaker") ||
-    lower.includes("anc")
+    /\b(earbud|earbuds|headphone|headphones|earphone|earphones|tws|anc|speaker|soundbar|neckband|airpods|buds|audio)\b/i.test(
+      lower
+    )
   ) {
     return "Audio";
   }
+
   if (
-    lower.includes("sneaker") ||
-    lower.includes("shirt") ||
-    lower.includes("jeans") ||
-    lower.includes("shoe") ||
-    lower.includes("jacket")
-  ) {
-    return "Fashion";
-  }
-  if (
-    lower.includes("serum") ||
-    lower.includes("face") ||
-    lower.includes("sunscreen") ||
-    lower.includes("trimmer")
+    /\b(serum|face\s*wash|sunscreen|moisturizer|cleanser|toner|shampoo|conditioner|trimmer|shaver|perfume|deodorant|lipstick|kajal|makeup|skincare|hair|beard|lotion|cream|nykaa)\b/i.test(
+      lower
+    )
   ) {
     return "Beauty & Grooming";
   }
+
   if (
-    lower.includes("blender") ||
-    lower.includes("kitchen") ||
-    lower.includes("lamp") ||
-    lower.includes("bottle")
+    /\b(sneaker|sneakers|shoe|shoes|sandal|slipper|loafer|boot|shirt|t-shirt|tshirt|tee|overshirt|hoodie|sweatshirt|jacket|jeans|trouser|pant|kurta|saree|dress|top|legging|bag|backpack|trolley|luggage|suitcase|duffel|wallet|belt|watch|sunglass|cap|apparel|clothing|footwear)\b/i.test(
+      lower
+    )
+  ) {
+    return "Fashion";
+  }
+
+  if (
+    /\b(blender|mixer|grinder|toaster|kettle|cookware|pan|tawa|pressure\s*cooker|bottle|flask|thermos|container|lunch\s*box|kitchen|home|decor|lamp|curtain|bedsheet|pillow|mattress|vacuum|mop|organizer|storage|chair|table)\b/i.test(
+      lower
+    )
   ) {
     return "Home & Kitchen";
   }
+
   if (
-    lower.includes("gym") ||
-    lower.includes("fitness") ||
-    lower.includes("protein") ||
-    lower.includes("dumbbell")
+    /\b(gym|fitness|workout|protein|whey|creatine|dumbbell|kettlebell|yoga|mat|resistance\s*band|gripper|skipping|treadmill|cycle|sport|running)\b/i.test(
+      lower
+    )
   ) {
     return "Fitness";
   }
+
+  if (
+    /\b(laptop|macbook|ipad|tablet|phone|mobile|charger|adapter|gan|powerbank|power\s*bank|cable|usb|hdmi|keyboard|mouse|monitor|webcam|ssd|pendrive|router|smartwatch|camera|tripod|ssd)\b/i.test(
+      lower
+    )
+  ) {
+    return "Tech & Gadgets";
+  }
+
+  // Store-aware smart fallback when URL/title has no explicit keyword
+  if (store === "Myntra" || store === "Ajio") return "Fashion";
+  if (store === "Nykaa") return "Beauty & Grooming";
   return "Tech & Gadgets";
 }
 
@@ -447,8 +461,98 @@ export interface ExtractedDealDraft {
   primaryStore: StoreName;
   category: CategoryName;
   estimatedPrice: number | null;
+  estimatedOriginalPrice: number | null;
   reelsHook: string;
   usedAi: boolean;
+}
+
+function buildSmartHighlights(
+  title: string,
+  description: string,
+  html: string,
+  store: StoreName,
+  category: CategoryName
+): string[] {
+  const candidates: string[] = [];
+
+  // 1. Extract real bullet <li> items from Amazon/Flipkart/product pages
+  const liMatches = html.match(/<li[^>]*>([\s\S]*?)<\/li>/gi) || [];
+  for (const li of liMatches) {
+    const clean = decodeHtmlEntities(li.replace(/<[^>]+>/g, " "));
+    if (
+      clean.length >= 16 &&
+      clean.length <= 120 &&
+      !/cookie|privacy|sign in|login|return policy|terms|copyright|cart|wishlist|menu|home|help/i.test(
+        clean
+      )
+    ) {
+      candidates.push(clean);
+    }
+    if (candidates.length >= 4) break;
+  }
+
+  // 2. Extract specs from description sentences/clauses
+  if (candidates.length < 3 && description) {
+    const parts = description
+      .split(/(?:\.\s+|\s*\|\s*|\s*;\s*|\s*•\s*|\s+-\s+)/)
+      .map((s) => s.trim())
+      .filter(
+        (s) =>
+          s.length >= 15 &&
+          s.length <= 120 &&
+          !/^(buy|shop|order|check out|get)\s/i.test(s)
+      );
+    for (const part of parts) {
+      if (!candidates.includes(part)) candidates.push(part);
+      if (candidates.length >= 4) break;
+    }
+  }
+
+  // 3. Extract parenthetical / bracketed / comma specs from title
+  if (candidates.length < 3 && title) {
+    const paren = title.match(/\(([^)]+)\)/g) || [];
+    for (const p of paren) {
+      const inner = p.replace(/[()]/g, "").trim();
+      if (inner.length >= 6 && inner.length <= 90) {
+        candidates.push(inner);
+      }
+    }
+    const titleChunks = title
+      .split(/[,|•-]/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 10 && s.length <= 80);
+    for (const chunk of titleChunks.slice(1)) {
+      if (!candidates.includes(chunk)) candidates.push(chunk);
+      if (candidates.length >= 4) break;
+    }
+  }
+
+  // 4. Category-specific intelligent fallback only if HTML gave nothing
+  if (candidates.length === 0) {
+    if (category === "Fashion") {
+      candidates.push(
+        `Original ${store} fashion listing with easy size exchange & returns`,
+        `Compare price & bank/coupon offers before checkout`
+      );
+    } else if (category === "Beauty & Grooming") {
+      candidates.push(
+        `100% authentic ${store} personal care listing`,
+        `Check combo/prepaid coupon savings at checkout`
+      );
+    } else if (category === "Audio" || category === "Tech & Gadgets") {
+      candidates.push(
+        `Verified ${store} electronics listing with manufacturer warranty`,
+        `Check bank card instant discount on checkout`
+      );
+    } else {
+      candidates.push(
+        `Verified ${store} ${category} pick with fast delivery`,
+        `Check live coupon & bank offers at checkout`
+      );
+    }
+  }
+
+  return candidates.slice(0, 4);
 }
 
 /**
@@ -462,6 +566,8 @@ export async function extractDealFromUrl(
   let description = "";
   let imageUrl = "";
   let estimatedPrice: number | null = null;
+  let estimatedOriginalPrice: number | null = null;
+  let html = "";
 
   try {
     const res = await fetch(rawUrl, {
@@ -475,7 +581,7 @@ export async function extractDealFromUrl(
     });
 
     if (res.ok) {
-      const html = await res.text();
+      html = await res.text();
       const ld = extractJsonLdProduct(html);
 
       title =
@@ -500,6 +606,16 @@ export async function extractDealFromUrl(
         if (priceMatch) {
           const parsed = Number(priceMatch[1].replace(/,/g, ""));
           if (parsed > 50 && parsed < 500000) estimatedPrice = parsed;
+        }
+      }
+
+      const mrpMatch = html.match(
+        /(?:mrp|maxPrice|listPrice|highPrice|originalPrice)["']?\s*[:=]\s*["']?(\d{2,6})/i
+      );
+      if (mrpMatch?.[1]) {
+        const mrp = Number(mrpMatch[1]);
+        if (mrp > (estimatedPrice || 0) && mrp < 500000) {
+          estimatedOriginalPrice = mrp;
         }
       }
     }
@@ -528,12 +644,17 @@ export async function extractDealFromUrl(
     }
   }
 
-  const category = detectCategoryFromText(`${title} ${description}`);
-  let highlights = [
-    `Verified ${store} listing with fast delivery`,
-    `Top-rated pick in ${category}`,
-    `Check live coupon/bank offers at checkout`,
-  ];
+  const category = detectCategoryFromText(
+    `${title} ${description} ${rawUrl}`,
+    store
+  );
+  let highlights = buildSmartHighlights(
+    title,
+    description,
+    html,
+    store,
+    category
+  );
   let reelsHook = `Stop overpaying! Ye ${category} find abhi ${store} par massive discount mein mil raha hai — link deal8.in par hai!`;
   let usedAi = false;
 
@@ -593,6 +714,7 @@ Return JSON with:
     primaryStore: store,
     category,
     estimatedPrice,
+    estimatedOriginalPrice,
     reelsHook,
     usedAi,
   };

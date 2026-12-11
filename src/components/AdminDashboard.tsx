@@ -445,6 +445,9 @@ export function AdminDashboard({
           dealPrice: draft.estimatedPrice
             ? String(draft.estimatedPrice)
             : prev.dealPrice,
+          originalPrice: draft.estimatedOriginalPrice
+            ? String(draft.estimatedOriginalPrice)
+            : prev.originalPrice,
         }));
         setExtractMsg(
           draft.usedAi
