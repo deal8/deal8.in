@@ -100,6 +100,7 @@ export function DealDetailClient({
               <img
                 src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
+                referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.src = FALLBACK_IMG;
                 }}

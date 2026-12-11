@@ -103,6 +103,7 @@ export default async function GuideDetailPage({
                     <img
                       src={deal.imageUrl}
                       alt={deal.title}
+                      referrerPolicy="no-referrer"
                       className="w-full sm:w-32 h-32 object-cover rounded-xl bg-slate-100 shrink-0"
                     />
                     <div className="flex-1 min-w-0 space-y-1.5">

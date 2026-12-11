@@ -97,6 +97,7 @@ export function DealModal({ deal, onClose }: DealModalProps) {
               <img
                 src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
+                referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.src = FALLBACK_IMG;
                 }}

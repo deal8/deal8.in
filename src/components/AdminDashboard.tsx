@@ -1806,6 +1806,7 @@ export function AdminDashboard({
                         <img
                           src={dealForm.imageUrl}
                           alt="Preview"
+                          referrerPolicy="no-referrer"
                           onError={() => setImgPreviewError(true)}
                           className="w-full h-full object-cover"
                         />

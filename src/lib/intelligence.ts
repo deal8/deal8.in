@@ -363,6 +363,82 @@ function extractMetaTag(html: string, key: string): string {
   return match ? decodeHtmlEntities(match[1] || match[2] || "") : "";
 }
 
+function normalizeImageUrl(raw: string): string {
+  if (!raw) return "";
+  let cleaned = raw.replace(/\\\//g, "/").trim();
+  if (cleaned.startsWith("//")) cleaned = `https:${cleaned}`;
+  if (cleaned.startsWith("http://")) {
+    cleaned = cleaned.replace("http://", "https://");
+  }
+  // Ignore generic store logos / favicons
+  if (/logo|favicon|sprite|placeholder|og-default/i.test(cleaned)) {
+    return "";
+  }
+  return /^https:\/\//i.test(cleaned) ? cleaned : "";
+}
+
+function extractJsonLdProduct(html: string): {
+  title?: string;
+  description?: string;
+  image?: string;
+  price?: number;
+} {
+  const scripts = html.match(
+    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+  );
+  if (!scripts) return {};
+
+  for (const tag of scripts) {
+    try {
+      const jsonText = tag
+        .replace(/<script[^>]*>/i, "")
+        .replace(/<\/script>/i, "")
+        .trim();
+      const parsed = JSON.parse(jsonText);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      for (const item of items) {
+        if (item?.["@type"] === "Product" || item?.name) {
+          const rawImg = Array.isArray(item.image)
+            ? item.image[0]
+            : typeof item.image === "object"
+            ? item.image?.url
+            : item.image;
+          const rawPrice =
+            item?.offers?.price ??
+            (Array.isArray(item?.offers) ? item.offers[0]?.price : undefined);
+          return {
+            title: item.name ? String(item.name) : undefined,
+            description: item.description ? String(item.description) : undefined,
+            image: rawImg ? normalizeImageUrl(String(rawImg)) : undefined,
+            price: rawPrice ? Number(rawPrice) : undefined,
+          };
+        }
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks
+    }
+  }
+  return {};
+}
+
+function extractStoreCdnImage(html: string): string {
+  const patterns = [
+    /https?:\\?\/\\?\/assets\.myntassets\.com\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    /https?:\\?\/\\?\/assets\.ajio\.com\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    /https?:\\?\/\\?\/images-static\.nykaa\.com\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    /https?:\\?\/\\?\/m\.media-amazon\.com\\?\/images\\?\/I\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    /https?:\\?\/\\?\/rukminim\d*\.flixcart\.com\\?\/image\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+  ];
+  for (const regex of patterns) {
+    const match = html.match(regex);
+    if (match?.[0]) {
+      const normalized = normalizeImageUrl(match[0]);
+      if (normalized) return normalized;
+    }
+  }
+  return "";
+}
+
 export interface ExtractedDealDraft {
   title: string;
   description: string;
@@ -400,20 +476,31 @@ export async function extractDealFromUrl(
 
     if (res.ok) {
       const html = await res.text();
+      const ld = extractJsonLdProduct(html);
+
       title =
+        ld.title ||
         extractMetaTag(html, "og:title") ||
         decodeHtmlEntities(
           html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || ""
         );
       description =
+        ld.description ||
         extractMetaTag(html, "og:description") ||
         extractMetaTag(html, "description");
-      imageUrl = extractMetaTag(html, "og:image");
+      imageUrl =
+        ld.image ||
+        normalizeImageUrl(extractMetaTag(html, "og:image")) ||
+        extractStoreCdnImage(html);
 
-      const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
-      if (priceMatch) {
-        const parsed = Number(priceMatch[1].replace(/,/g, ""));
-        if (parsed > 50 && parsed < 500000) estimatedPrice = parsed;
+      if (ld.price && ld.price > 50 && ld.price < 500000) {
+        estimatedPrice = ld.price;
+      } else {
+        const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
+        if (priceMatch) {
+          const parsed = Number(priceMatch[1].replace(/,/g, ""));
+          if (parsed > 50 && parsed < 500000) estimatedPrice = parsed;
+        }
       }
     }
   } catch {

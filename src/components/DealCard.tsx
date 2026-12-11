@@ -47,6 +47,7 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
         <img
           src={imgSrc}
           alt={deal.title}
+          referrerPolicy="no-referrer"
           onError={() => setImgSrc(FALLBACK_IMG)}
           className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
             isExpired || isOutOfStock ? "opacity-60 grayscale-[35%]" : ""
