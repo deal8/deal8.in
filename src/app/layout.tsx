@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { WebMcpProvider } from "@/components/WebMcpProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deal8.in"),
@@ -37,6 +38,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+        <WebMcpProvider />
         {children}
       </body>
     </html>
