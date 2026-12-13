@@ -471,6 +471,18 @@ export interface ExtractedDealDraft {
   usedAi: boolean;
 }
 
+const NOISE_HIGHLIGHT_REGEX =
+  /cookie|privacy|sign in|login|return policy|terms|copyright|cart|wishlist|menu|home|help|emi|bank offer|cashback|no cost|seller|delivery|download app|flipkart plus|myntra studio|make sure this fits|see more|click here|ratings|reviews/i;
+
+function isCleanHighlight(text: string): boolean {
+  return (
+    text.length >= 12 &&
+    text.length <= 125 &&
+    !NOISE_HIGHLIGHT_REGEX.test(text) &&
+    !/^\d+(\.\d+)?\s*★/.test(text)
+  );
+}
+
 function buildSmartHighlights(
   title: string,
   description: string,
@@ -479,60 +491,81 @@ function buildSmartHighlights(
   category: CategoryName
 ): string[] {
   const candidates: string[] = [];
-
-  // 1. Extract real bullet <li> items from Amazon/Flipkart/product pages
-  const liMatches = html.match(/<li[^>]*>([\s\S]*?)<\/li>/gi) || [];
-  for (const li of liMatches) {
-    const clean = decodeHtmlEntities(li.replace(/<[^>]+>/g, " "));
-    if (
-      clean.length >= 16 &&
-      clean.length <= 120 &&
-      !/cookie|privacy|sign in|login|return policy|terms|copyright|cart|wishlist|menu|home|help/i.test(
-        clean
-      )
-    ) {
+  const pushUnique = (raw: string) => {
+    const clean = decodeHtmlEntities(raw.replace(/<[^>]+>/g, " "));
+    if (isCleanHighlight(clean) && !candidates.includes(clean)) {
       candidates.push(clean);
     }
-    if (candidates.length >= 4) break;
-  }
+  };
 
-  // 2. Extract specs from description sentences/clauses
-  if (candidates.length < 3 && description) {
-    const parts = description
-      .split(/(?:\.\s+|\s*\|\s*|\s*;\s*|\s*•\s*|\s+-\s+)/)
-      .map((s) => s.trim())
-      .filter(
-        (s) =>
-          s.length >= 15 &&
-          s.length <= 120 &&
-          !/^(buy|shop|order|check out|get)\s/i.test(s)
-      );
-    for (const part of parts) {
-      if (!candidates.includes(part)) candidates.push(part);
+  // 1. Store-specific targeted HTML sections (avoids navbar/footer <li> noise)
+  if (store === "Amazon") {
+    const bulletBlock = html.match(/id=["']feature-bullets["'][\s\S]{0,6000}/i)?.[0];
+    if (bulletBlock) {
+      const items = bulletBlock.match(/<li[^>]*>([\s\S]*?)<\/li>/gi) || [];
+      for (const li of items) {
+        pushUnique(li);
+        if (candidates.length >= 4) break;
+      }
+    }
+  } else if (store === "Flipkart") {
+    const hlBlock =
+      html.match(/(?:Highlights|xFVion|_7eSDEz|_21Ahn-)[\s\S]{0,4000}/i)?.[0] || "";
+    const items = hlBlock.match(/<li[^>]*>([\s\S]*?)<\/li>/gi) || [];
+    for (const li of items) {
+      pushUnique(li);
+      if (candidates.length >= 4) break;
+    }
+  } else if (store === "Myntra") {
+    const pdpBlock =
+      html.match(/(?:pdp-product-description|index-tableContainer)[\s\S]{0,4000}/i)?.[0] || "";
+    const items = pdpBlock.match(/<li[^>]*>([\s\S]*?)<\/li>/gi) || [];
+    for (const li of items) {
+      pushUnique(li);
+      if (candidates.length >= 4) break;
+    }
+    const rowMatches = pdpBlock.matchAll(
+      /index-rowKey[^>]*>([^<]+)<[\s\S]{0,200}?index-rowValue[^>]*>([^<]+)</gi
+    );
+    for (const m of rowMatches) {
+      pushUnique(`${m[1]}: ${m[2]}`);
       if (candidates.length >= 4) break;
     }
   }
 
-  // 3. Extract parenthetical / bracketed / comma specs from title
+  // 2. Fallback to clean description sentences/clauses
+  if (candidates.length < 3 && description) {
+    const cleanDesc = decodeHtmlEntities(description);
+    const parts = cleanDesc
+      .split(/(?:\.\s+|\s*\|\s*|\s*;\s*|\s*•\s*)/)
+      .map((s) => s.trim())
+      .filter((s) => !/^(buy|shop|order|check out|get|available)\s/i.test(s));
+    for (const part of parts) {
+      pushUnique(part);
+      if (candidates.length >= 4) break;
+    }
+  }
+
+  // 3. Extract specs from title (parentheses / comma / pipe chunks)
   if (candidates.length < 3 && title) {
     const paren = title.match(/\(([^)]+)\)/g) || [];
     for (const p of paren) {
       const inner = p.replace(/[()]/g, "").trim();
       if (inner.length >= 6 && inner.length <= 90) {
-        candidates.push(inner);
+        pushUnique(inner);
       }
     }
     const titleChunks = title
-      .split(/[,|•-]/)
+      .split(/[,|•]/)
       .map((s) => s.trim())
       .filter((s) => s.length >= 10 && s.length <= 80);
     for (const chunk of titleChunks.slice(1)) {
-      if (!candidates.includes(chunk)) candidates.push(chunk);
+      pushUnique(chunk);
       if (candidates.length >= 4) break;
     }
   }
 
-  // 4. Category-specific intelligent fallback only if HTML gave nothing
+  // 4. Category-specific intelligent fallback only if HTML & description gave nothing
   if (candidates.length === 0) {
     if (category === "Fashion") {
       candidates.push(
@@ -628,8 +661,10 @@ export async function extractDealFromUrl(
     // Merchant may block bots; return clean URL-derived fallback
   }
 
-  // Clean merchant suffixes from title
-  title = title
+  // Clean merchant suffixes & SEO boilerplate from title
+  title = decodeHtmlEntities(title)
+    .replace(/^Buy\s+/i, "")
+    .replace(/\s+Online at Best Price.*$/i, "")
     .replace(/\s*[:|-]\s*(Amazon\.in|Flipkart\.com|Myntra|Ajio|Nykaa).*$/i, "")
     .trim();
 

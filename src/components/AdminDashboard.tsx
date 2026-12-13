@@ -214,6 +214,14 @@ export function AdminDashboard({
           const img = sp.get("img") || "";
           const dp = sp.get("dp") || "";
           const mrp = sp.get("mrp") || "";
+          const hlRaw = sp.get("hl") || "";
+          const highlightsText = hlRaw
+            ? hlRaw
+                .split("||")
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .join("\n")
+            : "";
           const store = url ? detectStoreFromUrl(url) : "Amazon";
           const category = detectCategoryFromText(`${title} ${url}`, store);
 
@@ -224,6 +232,7 @@ export function AdminDashboard({
             imageUrl: img,
             dealPrice: dp,
             originalPrice: mrp || dp,
+            highlightsText,
             primaryStore: store,
             category,
             description: title
