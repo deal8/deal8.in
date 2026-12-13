@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -46,6 +46,11 @@ import {
   formatRelativeTime,
   generateSocialCaption,
 } from "@/lib/affiliate";
+import {
+  detectCategoryFromText,
+  detectStoreFromUrl,
+} from "@/lib/intelligence";
+import { buildBookmarkletCode } from "@/lib/bookmarklet";
 import { StoreBadge } from "./StoreBadge";
 
 interface AnalyticsData {
@@ -167,6 +172,8 @@ export function AdminDashboard({
   const [refreshingDeals, setRefreshingDeals] = useState(false);
   const [cleaningOld, setCleaningOld] = useState(false);
   const [restoreMsg, setRestoreMsg] = useState("");
+  const bookmarkletRef = useRef<HTMLAnchorElement>(null);
+  const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
 
   const loadAllData = useCallback(async () => {
     const [dealsRes, analyticsRes, settingsRes, subsRes] = await Promise.all([
@@ -198,9 +205,47 @@ export function AdminDashboard({
     if (!authenticated) return;
     const timer = setTimeout(() => {
       void loadAllData();
+
+      if (typeof window !== "undefined") {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get("quick_add") === "1") {
+          const url = sp.get("url") || "";
+          const title = sp.get("title") || "";
+          const img = sp.get("img") || "";
+          const dp = sp.get("dp") || "";
+          const mrp = sp.get("mrp") || "";
+          const store = url ? detectStoreFromUrl(url) : "Amazon";
+          const category = detectCategoryFromText(`${title} ${url}`, store);
+
+          setDealForm({
+            ...EMPTY_DEAL_FORM,
+            title,
+            primaryUrl: url,
+            imageUrl: img,
+            dealPrice: dp,
+            originalPrice: mrp || dp,
+            primaryStore: store,
+            category,
+            description: title
+              ? `${title} available on ${store}.`
+              : "",
+          });
+          setExtractUrl(url);
+          setExtractMsg("✓ Auto-grabbed directly from your browser tab!");
+          setShowDealForm(true);
+          window.history.replaceState({}, "", "/admin");
+        }
+
+        if (bookmarkletRef.current) {
+          bookmarkletRef.current.setAttribute(
+            "href",
+            buildBookmarkletCode(window.location.origin)
+          );
+        }
+      }
     }, 0);
     return () => clearTimeout(timer);
-  }, [authenticated, loadAllData]);
+  }, [authenticated, loadAllData, tab]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1016,6 +1061,41 @@ export function AdminDashboard({
                 {tgToast}
               </div>
             )}
+
+            {/* 1-Click Chrome Bookmarklet Bar */}
+            <div className="px-4 py-3 bg-gradient-to-r from-orange-50 to-amber-50 border-b border-orange-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-slate-700">
+                <span className="font-bold text-orange-900">
+                  ⚡ 5-Second Deal Grabber:
+                </span>{" "}
+                Drag this button to your Chrome Bookmarks Bar. Click it on any
+                Amazon / Flipkart / Myntra product page to auto-fill Title,
+                Image &amp; Price!
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  ref={bookmarkletRef}
+                  href="#bookmarklet"
+                  onClick={(e) => e.preventDefault()}
+                  draggable
+                  className="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-extrabold shadow-xs cursor-grab active:cursor-grabbing"
+                >
+                  + Add to deal8.in
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = buildBookmarkletCode(window.location.origin);
+                    navigator.clipboard.writeText(code);
+                    setCopiedBookmarklet(true);
+                    setTimeout(() => setCopiedBookmarklet(false), 2000);
+                  }}
+                  className="px-3 py-1.5 rounded-xl border border-orange-300 bg-white hover:bg-orange-100 text-orange-900 text-xs font-bold transition"
+                >
+                  {copiedBookmarklet ? "✓ Copied Code" : "Copy Code"}
+                </button>
+              </div>
+            </div>
 
             {healthResults.length > 0 && (
               <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-2">
