@@ -21,10 +21,18 @@ export default function HomePage() {
     url: "https://deal8.in",
     logo: "https://deal8.in/logo.svg",
     email: db.settings.contactEmail,
+    telephone: "+91-9810000000",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "New Delhi",
+      addressRegion: "DL",
+      addressCountry: "IN",
+    },
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer service",
       email: db.settings.contactEmail,
+      telephone: "+91-9810000000",
       areaServed: "IN",
       availableLanguage: ["English", "Hindi"],
     },

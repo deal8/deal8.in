@@ -59,6 +59,8 @@ export function DealFinderBar() {
   return (
     <div className="mt-6 space-y-4">
       <form
+        toolname="search_deal8_deals"
+        tooldescription="Find verified Indian e-commerce deals on deal8.in by product keyword or budget in INR"
         onSubmit={(e) => {
           e.preventDefault();
           runFinder(query);
@@ -69,6 +71,7 @@ export function DealFinderBar() {
           <Sparkles className="w-4 h-4 text-orange-400 shrink-0" />
           <input
             type="text"
+            name="query"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ask AI Finder: e.g. 'Best earbuds under 1500 for gym'..."
