@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_RUES_PRIME_CONFIG, readDb, writeDb } from "@/lib/db";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { isAdminAuthenticated, isRuesPrimeAuthenticated } from "@/lib/auth";
 import { NoticeType, RuesPrimeConfig } from "@/lib/types";
 import {
   FESTIVAL_THEMES,
@@ -62,6 +62,12 @@ export async function GET() {
 export async function PATCH(req: NextRequest) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!(await isRuesPrimeAuthenticated())) {
+    return NextResponse.json(
+      { error: "Rues Prime is locked. Please unlock with password." },
+      { status: 403 }
+    );
   }
 
   try {

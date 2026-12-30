@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Check, Loader2, Save, ShieldAlert, Sparkles } from "lucide-react";
+import { Bell, Check, Loader2, Lock, Save, ShieldAlert, Sparkles } from "lucide-react";
 import { NoticeType, RuesPrimeConfig } from "@/lib/types";
 import { FESTIVAL_THEME_LIST, FestivalThemeMeta } from "@/lib/festivalThemes";
 
@@ -32,11 +32,28 @@ export function RuesPrimePanel() {
   const [config, setConfig] = useState<RuesPrimeConfig>(INITIAL);
   const [activeTheme, setActiveTheme] = useState<FestivalThemeMeta | null>(null);
   const [serverDate, setServerDate] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [checkingLock, setCheckingLock] = useState(true);
+  const [unlocked, setUnlocked] = useState(false);
+  const [pin, setPin] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch("/api/rues-prime/auth", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.unlocked) setUnlocked(true);
+      })
+      .catch(() => {})
+      .finally(() => setCheckingLock(false));
+  }, []);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    setLoading(true);
     fetch("/api/rues-prime/config", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
@@ -45,7 +62,40 @@ export function RuesPrimePanel() {
         if (d?.serverDate) setServerDate(d.serverDate);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [unlocked]);
+
+  async function handleUnlock(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pin.trim()) return;
+    setUnlocking(true);
+    setLockError(null);
+    try {
+      const res = await fetch("/api/rues-prime/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pin.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLockError(data?.error || "Wrong password.");
+      } else {
+        setUnlocked(true);
+        setPin("");
+      }
+    } catch {
+      setLockError("Network error while unlocking.");
+    } finally {
+      setUnlocking(false);
+    }
+  }
+
+  async function handleLock() {
+    await fetch("/api/rues-prime/auth", { method: "DELETE" }).catch(() => {});
+    setUnlocked(false);
+    setPin("");
+    setMessage(null);
+    setLockError(null);
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -57,7 +107,10 @@ export function RuesPrimePanel() {
         body: JSON.stringify(config),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (res.status === 403) {
+        setUnlocked(false);
+        setLockError(data?.error || "Rues Prime is locked.");
+      } else if (!res.ok) {
         setMessage(data?.error || "Failed to save config.");
       } else {
         setConfig({ ...INITIAL, ...data.config });
@@ -70,6 +123,62 @@ export function RuesPrimePanel() {
     } finally {
       setSaving(false);
     }
+  }
+
+  if (checkingLock) {
+    return (
+      <div className="flex items-center justify-center py-16 text-zinc-400">
+        <Loader2 className="h-5 w-5 animate-spin mr-2" />
+        Checking lock status...
+      </div>
+    );
+  }
+
+  if (!unlocked) {
+    return (
+      <div className="mx-auto max-w-sm py-12">
+        <form
+          onSubmit={handleUnlock}
+          className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950/80 p-6 text-center shadow-xl"
+        >
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-400">
+            <Lock className="h-6 w-6" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-white">Rues Prime Locked</h2>
+            <p className="mt-1 text-xs text-zinc-400">
+              Enter password to access Rues Prime controls.
+            </p>
+          </div>
+          <input
+            type="password"
+            inputMode="numeric"
+            autoFocus
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="Enter password"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-center text-sm tracking-widest text-white placeholder:tracking-normal focus:border-amber-400 focus:outline-none"
+          />
+          {lockError && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              {lockError}
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={unlocking || !pin.trim()}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-black hover:bg-amber-300 disabled:opacity-60"
+          >
+            {unlocking ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Lock className="h-4 w-4" />
+            )}
+            Unlock
+          </button>
+        </form>
+      </div>
+    );
   }
 
   if (loading) {
@@ -109,14 +218,24 @@ export function RuesPrimePanel() {
             {serverDate ? ` · Server Date (IST): ${serverDate}` : ""}
           </p>
         </div>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-black hover:bg-amber-300 disabled:opacity-60"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          Save Live Config
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleLock}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-800"
+          >
+            <Lock className="h-4 w-4" />
+            Lock
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-black hover:bg-amber-300 disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Live Config
+          </button>
+        </div>
       </div>
 
       {message && (
