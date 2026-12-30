@@ -102,6 +102,31 @@ export interface Subscriber {
   createdAt: string;
 }
 
+export type NoticeType = "info" | "warning" | "promo";
+
+export interface RuesPrimeConfig {
+  maintenanceEnabled: boolean;
+  maintenanceMessage: string;
+  latestVersion: string;
+  forceUpdate: boolean;
+  updateUrl: string;
+  updateMessage: string;
+  noticeEnabled: boolean;
+  noticeTitle: string;
+  noticeMessage: string;
+  noticeType?: NoticeType;
+  noticePopup?: boolean;
+  themeMode?: string; // "auto" | "default" | festival theme id
+  telegramUrl: string;
+  whatsappUrl: string;
+  firewallEnabled: boolean;
+  crosshairEnabled: boolean;
+  boosterEnabled: boolean;
+  floatingEnabled: boolean;
+  workspaceEnabled: boolean;
+  updatedAt: string;
+}
+
 export interface DatabaseSchema {
   deals: Deal[];
   collections: Collection[];
@@ -109,4 +134,5 @@ export interface DatabaseSchema {
   reports: DealReport[];
   subscribers: Subscriber[];
   settings: SiteSettings;
+  ruesPrime?: RuesPrimeConfig;
 }

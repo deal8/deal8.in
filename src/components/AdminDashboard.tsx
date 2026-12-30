@@ -52,6 +52,7 @@ import {
 } from "@/lib/intelligence";
 import { buildBookmarkletCode } from "@/lib/bookmarklet";
 import { StoreBadge } from "./StoreBadge";
+import { RuesPrimePanel } from "./RuesPrimePanel";
 
 interface AnalyticsData {
   summary: {
@@ -82,6 +83,7 @@ type TabKey =
   | "collections"
   | "reports"
   | "subscribers"
+  | "rues-prime"
   | "settings";
 
 const STORES: StoreName[] = [
@@ -794,6 +796,7 @@ export function AdminDashboard({
                 Flag,
               ],
               ["subscribers", `Alerts (${subscribers.length})`, BellRing],
+              ["rues-prime", "Rues Prime", Sparkles],
               ["settings", "Affiliate Settings", SettingsIcon],
             ] as [TabKey, string, React.ComponentType<{ className?: string }>][]
           ).map(([key, label, Icon]) => (
@@ -1456,6 +1459,8 @@ export function AdminDashboard({
         )}
 
         {/* SETTINGS TAB */}
+        {tab === "rues-prime" && <RuesPrimePanel />}
+
         {tab === "settings" && settings && (
           <form
             onSubmit={saveSettings}
