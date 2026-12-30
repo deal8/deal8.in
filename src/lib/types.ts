@@ -127,6 +127,13 @@ export interface RuesPrimeConfig {
   updatedAt: string;
 }
 
+export interface RuesPrimeInstall {
+  id: string;
+  version: string;
+  firstSeen: string;
+  lastSeen: string;
+}
+
 export interface DatabaseSchema {
   deals: Deal[];
   collections: Collection[];
@@ -135,4 +142,5 @@ export interface DatabaseSchema {
   subscribers: Subscriber[];
   settings: SiteSettings;
   ruesPrime?: RuesPrimeConfig;
+  ruesPrimeInstalls?: RuesPrimeInstall[];
 }

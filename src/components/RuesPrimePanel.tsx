@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Check, Loader2, Lock, Save, ShieldAlert, Sparkles } from "lucide-react";
+import { Bell, Check, Loader2, Lock, Save, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { NoticeType, RuesPrimeConfig } from "@/lib/types";
 import { FESTIVAL_THEME_LIST, FestivalThemeMeta } from "@/lib/festivalThemes";
 
@@ -32,6 +32,12 @@ export function RuesPrimePanel() {
   const [config, setConfig] = useState<RuesPrimeConfig>(INITIAL);
   const [activeTheme, setActiveTheme] = useState<FestivalThemeMeta | null>(null);
   const [serverDate, setServerDate] = useState<string>("");
+  const [installStats, setInstallStats] = useState<{
+    active24h: number;
+    active7d: number;
+    active30d: number;
+    totalActive: number;
+  } | null>(null);
   const [checkingLock, setCheckingLock] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState("");
@@ -62,6 +68,12 @@ export function RuesPrimePanel() {
         if (d?.serverDate) setServerDate(d.serverDate);
       })
       .finally(() => setLoading(false));
+    fetch("/api/rues-prime/heartbeat", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.stats) setInstallStats(d.stats);
+      })
+      .catch(() => {});
   }, [unlocked]);
 
   async function handleUnlock(e: React.FormEvent) {
@@ -244,6 +256,37 @@ export function RuesPrimePanel() {
           {message}
         </div>
       )}
+
+      {/* Live Installed Users Stats */}
+      <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-5">
+        <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <Users className="h-4 w-4 text-emerald-400" />
+          Live Installed Users (Active Heartbeat)
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div className="text-xs text-zinc-400">Active Today (24h)</div>
+            <div className="mt-1 text-2xl font-extrabold text-emerald-400">
+              {installStats ? installStats.active24h : "—"}
+            </div>
+          </div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div className="text-xs text-zinc-400">Active (7 Days)</div>
+            <div className="mt-1 text-2xl font-extrabold text-sky-400">
+              {installStats ? installStats.active7d : "—"}
+            </div>
+          </div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div className="text-xs text-zinc-400">Total Live (30d)</div>
+            <div className="mt-1 text-2xl font-extrabold text-amber-400">
+              {installStats ? installStats.active30d : "—"}
+            </div>
+          </div>
+        </div>
+        <p className="text-[11px] text-zinc-500">
+          Each active app install sends an anonymous heartbeat on open/resume. Uninstalled devices stop reporting and drop off automatically after 30 days (no personal data collected).
+        </p>
+      </div>
 
       {/* Auto Festival Theme Engine */}
       <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-5">
