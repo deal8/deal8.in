@@ -39,7 +39,7 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
   const dealScore = computeDealScore(deal);
 
   return (
-    <article className="group bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-orange-200 transition-all duration-200 flex flex-col overflow-hidden">
+    <article className="group bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-lg hover:shadow-slate-200/70 hover:-translate-y-0.5 hover:border-orange-200 transition-all duration-200 flex flex-col overflow-hidden">
       <Link
         href={`/deal/${deal.slug}`}
         className="relative aspect-[4/3] bg-slate-100 overflow-hidden block"
@@ -54,50 +54,53 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
           }`}
         />
 
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-900/25 to-transparent" />
+
         {deal.discountPercent > 0 && (
-          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">
+          <span className="absolute top-2 left-2 sm:top-3 sm:left-3 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-emerald-600 text-white text-[10px] sm:text-xs font-bold shadow-sm">
             {deal.discountPercent}% OFF
           </span>
         )}
 
         {deal.badge && !isExpired && !isOutOfStock && (
-          <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-orange-500 text-white text-[11px] font-bold shadow-sm">
+          <span className="hidden sm:inline-block absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-orange-500 text-white text-[11px] font-bold shadow-sm">
             {deal.badge}
           </span>
         )}
 
         {!isExpired && !isOutOfStock && (
           <span
-            className={`absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs ${dealScore.colorClass}`}
+            className={`absolute bottom-2 left-2 sm:bottom-2.5 sm:left-2.5 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold shadow-xs ${dealScore.colorClass}`}
           >
             <Sparkles className="w-2.5 h-2.5" />
-            {dealScore.score}/100 • {dealScore.label}
+            <span>{dealScore.score}/100</span>
+            <span className="hidden sm:inline">• {dealScore.label}</span>
           </span>
         )}
 
         {(isOutOfStock || isExpired) && (
-          <span className="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-center py-1.5 text-xs font-bold uppercase tracking-wider">
+          <span className="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-center py-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-wider">
             {isExpired ? "Deal Expired" : "Out of Stock"}
           </span>
         )}
       </Link>
 
-      <div className="p-4 flex flex-col flex-1">
-        <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="p-2.5 sm:p-4 flex flex-col flex-1">
+        <div className="flex items-center justify-between gap-1.5 mb-1.5 sm:mb-2">
           <StoreBadge store={deal.primaryStore} />
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-            <Clock className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-400 shrink-0">
+            <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
             {formatRelativeTime(deal.updatedAt)}
           </span>
         </div>
 
         <Link href={`/deal/${deal.slug}`}>
-          <h3 className="text-sm font-semibold text-slate-900 line-clamp-2 leading-snug mb-1.5 hover:text-orange-600 transition">
+          <h3 className="text-[13px] sm:text-sm font-semibold text-slate-900 line-clamp-2 leading-snug mb-1 sm:mb-1.5 group-hover:text-orange-600 transition min-h-[2.4em]">
             {deal.title}
           </h3>
         </Link>
 
-        <p className="text-xs text-slate-500 line-clamp-2 mb-3">
+        <p className="hidden sm:line-clamp-2 text-xs text-slate-500 mb-3">
           {deal.description}
         </p>
 
@@ -110,78 +113,79 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
               setTimeout(() => setCopiedCode(false), 1800);
             }}
             title="Tap to copy coupon code"
-            className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-300 text-amber-800 text-xs font-medium w-fit transition"
+            className="mb-2 sm:mb-3 inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-300 text-amber-800 text-[10px] sm:text-xs font-medium w-fit max-w-full truncate transition"
           >
             {copiedCode ? (
               <>
-                <Check className="w-3 h-3 text-emerald-600" />
-                <span className="font-bold text-emerald-700">
-                  Copied {deal.couponCode}
+                <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                <span className="font-bold text-emerald-700 truncate">
+                  Copied!
                 </span>
               </>
             ) : (
               <>
-                <Tag className="w-3 h-3" />
-                <span>
-                  Code:{" "}
-                  <span className="font-mono font-bold">{deal.couponCode}</span>
+                <Tag className="w-3 h-3 shrink-0" />
+                <span className="truncate font-mono font-bold">
+                  {deal.couponCode}
                 </span>
               </>
             )}
           </button>
         )}
 
-        <div className="mt-auto pt-3 border-t border-slate-100">
-          <div className="flex items-baseline justify-between gap-2 mb-3">
-            <div className="flex items-baseline gap-2">
-              <span className="text-xl font-extrabold text-slate-900">
+        <div className="mt-auto pt-2 sm:pt-3 border-t border-slate-100">
+          <div className="flex items-baseline justify-between gap-1.5 mb-2 sm:mb-3">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-base sm:text-xl font-extrabold text-slate-900">
                 {formatINR(deal.dealPrice)}
               </span>
               {deal.originalPrice > deal.dealPrice && (
-                <span className="text-xs text-slate-400 line-through">
+                <span className="text-[10px] sm:text-xs text-slate-400 line-through">
                   {formatINR(deal.originalPrice)}
                 </span>
               )}
             </div>
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400">
               <MousePointerClick className="w-3 h-3" />
               {deal.clicks}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <a
               href={`/go/${deal.slug}`}
               target="_blank"
               rel="nofollow sponsored noopener noreferrer"
-              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+              className={`flex-1 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition ${
                 isExpired
                   ? "bg-slate-200 text-slate-600 hover:bg-slate-300"
                   : "bg-slate-900 text-white hover:bg-orange-600 shadow-xs"
               }`}
             >
               <span>Grab Deal</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             </a>
 
             <button
               type="button"
               onClick={() => toggleSave(deal.id)}
               aria-label={saved ? "Remove from saved" : "Save deal"}
-              className={`p-2.5 rounded-xl border transition ${
+              className={`p-2 sm:p-2.5 rounded-xl border transition shrink-0 ${
                 saved
                   ? "border-orange-300 bg-orange-50 text-orange-600"
                   : "border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
-              <Bookmark className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
+              <Bookmark
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${saved ? "fill-current" : ""}`}
+              />
             </button>
 
             <button
               type="button"
               onClick={() => onOpenDetails(deal)}
               aria-label="Quick preview"
-              className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+              className="hidden sm:inline-flex p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition shrink-0"
             >
               <Info className="w-4 h-4" />
             </button>
@@ -192,9 +196,9 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
               href={`/go/${deal.slug}?store=fallback`}
               target="_blank"
               rel="nofollow sponsored noopener noreferrer"
-              className="mt-2 block text-center text-[11px] font-medium text-slate-500 hover:text-orange-600 transition"
+              className="mt-1.5 sm:mt-2 block text-center text-[10px] sm:text-[11px] font-medium text-slate-500 hover:text-orange-600 truncate transition"
             >
-              Also check on {deal.fallbackStore} →
+              Also on {deal.fallbackStore} →
             </a>
           )}
         </div>

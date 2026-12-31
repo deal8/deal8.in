@@ -173,7 +173,7 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-8">
         {noticeBanner && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium">
             <span>
@@ -225,8 +225,10 @@ export function HomeClient({
           </section>
         ) : (
           <>
-            <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-5 sm:p-10 relative overflow-hidden shadow-md">
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <section className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white p-5 sm:p-9 lg:p-10 relative overflow-hidden shadow-lg shadow-slate-900/10">
+              <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-orange-500/20 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
                 <div className="lg:col-span-8">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-xs font-semibold mb-4">
                     <TrendingDown className="w-3.5 h-3.5" />
@@ -297,17 +299,17 @@ export function HomeClient({
         )}
 
         {/* Filter Bar */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+        <section className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {STORES.map((store) => (
                 <button
                   key={store}
                   type="button"
                   onClick={() => setSelectedStore(store)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${
                     selectedStore === store
-                      ? "bg-slate-900 text-white"
+                      ? "bg-slate-900 text-white shadow-xs"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
@@ -316,12 +318,12 @@ export function HomeClient({
               ))}
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
-              <SlidersHorizontal className="w-4 h-4 text-slate-400" />
+            <div className="flex items-center gap-2 sm:ml-auto shrink-0">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="text-xs font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 outline-none"
+                className="flex-1 sm:flex-none text-xs font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 outline-none focus:border-orange-400"
               >
                 <option value="newest">Newest First</option>
                 <option value="score">Highest Deal Score</option>
@@ -332,13 +334,13 @@ export function HomeClient({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center gap-1.5 sm:gap-2 pt-2.5 border-t border-slate-100 overflow-x-auto no-scrollbar">
             <select
               value={selectedCategory}
               onChange={(e) =>
                 setSelectedCategory(e.target.value as "All" | CategoryName)
               }
-              className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700"
+              className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 shrink-0 outline-none focus:border-orange-400"
             >
               {CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -360,7 +362,7 @@ export function HomeClient({
                 key={key}
                 type="button"
                 onClick={() => setBudgetFilter(key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition shrink-0 ${
                   budgetFilter === key
                     ? "bg-orange-100 text-orange-800 border border-orange-300"
                     : "bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
@@ -373,7 +375,7 @@ export function HomeClient({
             <button
               type="button"
               onClick={() => setSavedOnly((v) => !v)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${
                 savedOnly
                   ? "bg-orange-500 text-white"
                   : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
@@ -394,7 +396,7 @@ export function HomeClient({
                   setSavedOnly(false);
                   resetFilters();
                 }}
-                className="text-xs font-semibold text-rose-600 hover:underline ml-auto"
+                className="text-xs font-semibold text-rose-600 hover:underline whitespace-nowrap ml-auto shrink-0 pl-2"
               >
                 Clear Filters
               </button>
@@ -435,7 +437,7 @@ export function HomeClient({
           ) : (
             <>
               <div
-                className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 transition-opacity ${
+                className={`grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5 transition-opacity ${
                   loadingFeed ? "opacity-60" : "opacity-100"
                 }`}
               >
