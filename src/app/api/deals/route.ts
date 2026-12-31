@@ -4,6 +4,7 @@ import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount, slugify } from "@/lib/affiliate";
 import { queryDealsFeed } from "@/lib/feed";
 import { Deal } from "@/lib/types";
+import { isSafeHttpUrl } from "@/lib/validation";
 
 export async function GET(req: NextRequest) {
   const db = readDb();
@@ -63,12 +64,33 @@ export async function POST(req: NextRequest) {
     const originalPrice = Number(body.originalPrice || 0);
     const dealPrice = Number(body.dealPrice || 0);
 
-    if (!title || !primaryUrl || dealPrice <= 0) {
+    if (!title || !primaryUrl || dealPrice <= 0 || !Number.isFinite(dealPrice)) {
       return NextResponse.json(
         { error: "Title, Primary URL, and Deal Price are required." },
         { status: 400 }
       );
     }
+
+    if (!isSafeHttpUrl(primaryUrl)) {
+      return NextResponse.json(
+        { error: "Primary URL must be a valid http:// or https:// URL." },
+        { status: 400 }
+      );
+    }
+
+    const fallbackUrl = body.fallbackUrl ? String(body.fallbackUrl).trim() : undefined;
+    if (fallbackUrl && !isSafeHttpUrl(fallbackUrl)) {
+      return NextResponse.json(
+        { error: "Fallback URL must be a valid http:// or https:// URL." },
+        { status: 400 }
+      );
+    }
+
+    const rawImageUrl = String(body.imageUrl || "").trim();
+    const safeImageUrl =
+      rawImageUrl && isSafeHttpUrl(rawImageUrl)
+        ? rawImageUrl
+        : "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
 
     const db = readDb();
     let baseSlug = slugify(body.slug || title);
@@ -88,9 +110,7 @@ export async function POST(req: NextRequest) {
       highlights: Array.isArray(body.highlights)
         ? body.highlights.map((h: unknown) => String(h).trim()).filter(Boolean)
         : [],
-      imageUrl:
-        String(body.imageUrl || "").trim() ||
-        "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
+      imageUrl: safeImageUrl,
       category: body.category || "Tech & Gadgets",
       originalPrice: originalPrice > dealPrice ? originalPrice : dealPrice,
       dealPrice,
@@ -99,7 +119,7 @@ export async function POST(req: NextRequest) {
       primaryStore: body.primaryStore || "Amazon",
       primaryUrl,
       fallbackStore: body.fallbackStore || undefined,
-      fallbackUrl: body.fallbackUrl ? String(body.fallbackUrl).trim() : undefined,
+      fallbackUrl,
       couponCode: body.couponCode ? String(body.couponCode).trim() : undefined,
       collections: Array.isArray(body.collections) ? body.collections : [],
       badge: body.badge || undefined,

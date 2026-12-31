@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { RuesPrimeInstall } from "@/lib/types";
+import { isValidInstallId } from "@/lib/validation";
+import {
+  getHeartbeatStatsMySql,
+  isMySqlConfigured,
+  upsertHeartbeatMySql,
+} from "@/lib/mysql";
 
 export const dynamic = "force-dynamic";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
+const MIN_WRITE_INTERVAL_MS = 60 * 1000;
+const MAX_INSTALLS = 10000;
 
 function computeStats(installs: RuesPrimeInstall[]) {
   const now = Date.now();
@@ -31,10 +39,26 @@ function computeStats(installs: RuesPrimeInstall[]) {
 }
 
 export async function GET() {
+  if (isMySqlConfigured()) {
+    try {
+      const stats = await getHeartbeatStatsMySql();
+      return NextResponse.json(
+        { ok: true, backend: "mysql", stats },
+        {
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Access-Control-Allow-Origin": "*",
+          },
+        }
+      );
+    } catch {
+      // Fallback to JSON below if MySQL is temporarily unavailable
+    }
+  }
   const db = readDb();
   const list = Array.isArray(db.ruesPrimeInstalls) ? db.ruesPrimeInstalls : [];
   return NextResponse.json(
-    { ok: true, stats: computeStats(list) },
+    { ok: true, backend: "json", stats: computeStats(list) },
     {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate",
@@ -48,10 +72,26 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as { installId?: string; version?: string };
     const id = (body.installId ?? "").trim();
-    if (!id || id.length < 8 || id.length > 80) {
+    if (!isValidInstallId(id)) {
       return NextResponse.json({ error: "Invalid installId" }, { status: 400 });
     }
     const version = (body.version ?? "1.9").trim().slice(0, 20);
+    if (isMySqlConfigured()) {
+      try {
+        const stats = await upsertHeartbeatMySql(id, version);
+        return NextResponse.json(
+          { ok: true, backend: "mysql", stats },
+          {
+            headers: {
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            },
+          }
+        );
+      } catch {
+        // Fallback to JSON below if MySQL is temporarily unavailable
+      }
+    }
     const nowIso = new Date().toISOString();
     const nowMs = Date.now();
 
@@ -61,13 +101,30 @@ export async function POST(req: NextRequest) {
       : [];
 
     // Automatically prune stale installs (>30 days inactive / uninstalled)
-    const activeList = existing.filter((item) => {
+    let activeList = existing.filter((item) => {
       const t = Date.parse(item.lastSeen);
       return Number.isFinite(t) && nowMs - t <= RETENTION_MS;
     });
 
     const idx = activeList.findIndex((i) => i.id === id);
     if (idx >= 0) {
+      const lastSeenMs = Date.parse(activeList[idx].lastSeen);
+      // Avoid rewriting db.json on duplicate heartbeats within 60s with same version
+      if (
+        activeList[idx].version === version &&
+        Number.isFinite(lastSeenMs) &&
+        nowMs - lastSeenMs < MIN_WRITE_INTERVAL_MS
+      ) {
+        return NextResponse.json(
+          { ok: true, stats: computeStats(activeList), throttled: true },
+          {
+            headers: {
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            },
+          }
+        );
+      }
       activeList[idx] = {
         ...activeList[idx],
         version,
@@ -80,6 +137,11 @@ export async function POST(req: NextRequest) {
         firstSeen: nowIso,
         lastSeen: nowIso,
       });
+      if (activeList.length > MAX_INSTALLS) {
+        activeList = activeList
+          .sort((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen))
+          .slice(0, MAX_INSTALLS);
+      }
     }
 
     db.ruesPrimeInstalls = activeList;

@@ -2,6 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount } from "@/lib/affiliate";
+import { isSafeHttpUrl } from "@/lib/validation";
+
+function extractStructuredPrice(html: string): number | null {
+  const patterns = [
+    /<meta[^>]+property=["'](?:product:price:amount|og:price:amount)["'][^>]+content=["']([\d,.]+)["']/i,
+    /<meta[^>]+content=["']([\d,.]+)["'][^>]+property=["'](?:product:price:amount|og:price:amount)["']/i,
+    /"price"\s*:\s*"?([\d,.]+)"?/i,
+  ];
+  for (const rx of patterns) {
+    const m = html.match(rx);
+    if (m?.[1]) {
+      const val = Number(m[1].replace(/,/g, ""));
+      if (Number.isFinite(val) && val > 50) return Math.round(val);
+    }
+  }
+  return null;
+}
 
 export async function POST(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -24,6 +41,7 @@ export async function POST(req: NextRequest) {
 
   await Promise.all(
     activeDeals.map(async (deal) => {
+      if (!isSafeHttpUrl(deal.primaryUrl)) return;
       checked++;
       try {
         const res = await fetch(deal.primaryUrl, {
@@ -52,25 +70,23 @@ export async function POST(req: NextRequest) {
             return;
           }
 
-          const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
-          if (priceMatch) {
-            const livePrice = Number(priceMatch[1].replace(/,/g, ""));
-            if (
-              livePrice > 50 &&
-              livePrice < deal.originalPrice * 1.5 &&
-              livePrice < deal.dealPrice
-            ) {
-              deal.dealPrice = livePrice;
-              deal.discountPercent = calculateDiscount(
-                deal.originalPrice,
-                livePrice
-              );
-              const hist = deal.priceHistory || [];
-              hist.push({ date: today, price: livePrice });
-              deal.priceHistory = hist.slice(-30);
-              deal.updatedAt = new Date().toISOString();
-              priceDrops++;
-            }
+          const livePrice = extractStructuredPrice(html);
+          if (
+            livePrice !== null &&
+            livePrice >= deal.dealPrice * 0.25 &&
+            livePrice < deal.originalPrice * 1.5 &&
+            livePrice < deal.dealPrice
+          ) {
+            deal.dealPrice = livePrice;
+            deal.discountPercent = calculateDiscount(
+              deal.originalPrice,
+              livePrice
+            );
+            const hist = deal.priceHistory || [];
+            hist.push({ date: today, price: livePrice });
+            deal.priceHistory = hist.slice(-30);
+            deal.updatedAt = new Date().toISOString();
+            priceDrops++;
           }
         }
       } catch {

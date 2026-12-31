@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   RUES_PRIME_COOKIE_NAME,
+  createSessionToken,
   getRuesPrimePin,
   isAdminAuthenticated,
   isRuesPrimeAuthenticated,
+  verifyPin,
 } from "@/lib/auth";
 
 interface AttemptRecord {
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const pin = String(body?.pin || "").trim();
 
-    if (pin !== getRuesPrimePin()) {
+    if (!verifyPin(pin, getRuesPrimePin())) {
       const prevAttempts =
         record && record.lockedUntil <= now ? record.attempts : 0;
       const nextAttempts = prevAttempts + 1;
@@ -89,9 +91,10 @@ export async function POST(req: NextRequest) {
     authAttempts.delete(ip);
 
     const res = NextResponse.json({ unlocked: true });
-    res.cookies.set(RUES_PRIME_COOKIE_NAME, `unlocked_${getRuesPrimePin()}`, {
+    res.cookies.set(RUES_PRIME_COOKIE_NAME, createSessionToken("rues_prime"), {
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 60 * 60 * 24,
     });

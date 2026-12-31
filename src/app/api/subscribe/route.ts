@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
+import { isValidEmail, isValidPhone } from "@/lib/validation";
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
@@ -17,9 +18,16 @@ export async function POST(req: NextRequest) {
     const channel = body?.channel === "whatsapp" ? "whatsapp" : "email";
     const category = String(body?.category || "All Deals").trim();
 
-    if (!contact || contact.length < 5) {
+    if (channel === "email" && !isValidEmail(contact)) {
       return NextResponse.json(
-        { error: "Please enter a valid email or WhatsApp number." },
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    if (channel === "whatsapp" && !isValidPhone(contact)) {
+      return NextResponse.json(
+        { error: "Please enter a valid 10-15 digit WhatsApp number." },
         { status: 400 }
       );
     }

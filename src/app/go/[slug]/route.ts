@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { buildAffiliateUrl } from "@/lib/affiliate";
+import { isMySqlConfigured, logClickMySql } from "@/lib/mysql";
 
 function resolveTrafficSource(req: NextRequest): string {
   const srcParam =
@@ -67,20 +68,52 @@ export async function GET(
 
   if (!isBot) {
     const source = resolveTrafficSource(req);
-    deal.clicks = (deal.clicks || 0) + 1;
-    db.clicks.unshift({
-      id: `clk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      dealId: deal.id,
-      dealTitle: deal.title,
-      store: targetStore,
-      source,
-      timestamp: new Date().toISOString(),
-      referrer: req.headers.get("referer") || "direct",
-    });
-    if (db.clicks.length > 500) {
-      db.clicks = db.clicks.slice(0, 500);
+    const clickId = `clk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const referrer = req.headers.get("referer") || "direct";
+
+    if (isMySqlConfigured()) {
+      try {
+        await logClickMySql({
+          id: clickId,
+          dealId: deal.id,
+          dealTitle: deal.title,
+          store: targetStore,
+          source,
+          referrer,
+        });
+      } catch {
+        // Fallback to JSON below if MySQL is temporarily unavailable
+        deal.clicks = (deal.clicks || 0) + 1;
+        db.clicks.unshift({
+          id: clickId,
+          dealId: deal.id,
+          dealTitle: deal.title,
+          store: targetStore,
+          source,
+          timestamp: new Date().toISOString(),
+          referrer,
+        });
+        if (db.clicks.length > 500) {
+          db.clicks = db.clicks.slice(0, 500);
+        }
+        writeDb(db);
+      }
+    } else {
+      deal.clicks = (deal.clicks || 0) + 1;
+      db.clicks.unshift({
+        id: clickId,
+        dealId: deal.id,
+        dealTitle: deal.title,
+        store: targetStore,
+        source,
+        timestamp: new Date().toISOString(),
+        referrer,
+      });
+      if (db.clicks.length > 500) {
+        db.clicks = db.clicks.slice(0, 500);
+      }
+      writeDb(db);
     }
-    writeDb(db);
   }
 
   const response = NextResponse.redirect(destinationUrl, { status: 302 });

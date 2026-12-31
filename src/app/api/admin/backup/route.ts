@@ -44,6 +44,12 @@ export async function POST(req: NextRequest) {
         ? body.subscribers
         : current.subscribers,
       settings: { ...current.settings, ...(body.settings || {}) },
+      ruesPrime: body.ruesPrime
+        ? { ...(current.ruesPrime || {}), ...body.ruesPrime }
+        : current.ruesPrime,
+      ruesPrimeInstalls: Array.isArray(body.ruesPrimeInstalls)
+        ? body.ruesPrimeInstalls
+        : current.ruesPrimeInstalls,
     });
 
     return NextResponse.json({

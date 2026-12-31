@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
+  createSessionToken,
   getAdminPin,
   isAdminAuthenticated,
+  verifyPin,
 } from "@/lib/auth";
 
 interface AttemptRecord {
@@ -51,7 +53,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const pin = String(body?.pin || "").trim();
 
-    if (pin !== getAdminPin()) {
+    if (!verifyPin(pin, getAdminPin())) {
       const prevAttempts =
         record && record.lockedUntil <= now ? record.attempts : 0;
       const nextAttempts = prevAttempts + 1;
@@ -81,9 +83,10 @@ export async function POST(req: NextRequest) {
     authAttempts.delete(ip);
 
     const res = NextResponse.json({ authenticated: true });
-    res.cookies.set(ADMIN_COOKIE_NAME, `verified_${getAdminPin()}`, {
+    res.cookies.set(ADMIN_COOKIE_NAME, createSessionToken("admin"), {
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });

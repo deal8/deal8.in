@@ -59,21 +59,33 @@ export function RuesPrimePanel() {
 
   useEffect(() => {
     if (!unlocked) return;
-    setLoading(true);
-    fetch("/api/rues-prime/config", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.config) setConfig({ ...INITIAL, ...d.config });
-        if (d?.activeTheme) setActiveTheme(d.activeTheme);
-        if (d?.serverDate) setServerDate(d.serverDate);
-      })
-      .finally(() => setLoading(false));
-    fetch("/api/rues-prime/heartbeat", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.stats) setInstallStats(d.stats);
-      })
-      .catch(() => {});
+    let cancelled = false;
+    async function loadPanelData() {
+      try {
+        const [cfgRes, hbRes] = await Promise.all([
+          fetch("/api/rues-prime/config", { cache: "no-store" }),
+          fetch("/api/rues-prime/heartbeat", { cache: "no-store" }),
+        ]);
+        const d = await cfgRes.json();
+        if (!cancelled) {
+          if (d?.config) setConfig({ ...INITIAL, ...d.config });
+          if (d?.activeTheme) setActiveTheme(d.activeTheme);
+          if (d?.serverDate) setServerDate(d.serverDate);
+        }
+        const hb = await hbRes.json();
+        if (!cancelled && hb?.stats) {
+          setInstallStats(hb.stats);
+        }
+      } catch {
+        // ignore transient network errors
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    loadPanelData();
+    return () => {
+      cancelled = true;
+    };
   }, [unlocked]);
 
   async function handleUnlock(e: React.FormEvent) {
