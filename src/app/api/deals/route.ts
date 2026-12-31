@@ -5,6 +5,7 @@ import { calculateDiscount, slugify } from "@/lib/affiliate";
 import { queryDealsFeed } from "@/lib/feed";
 import { Deal } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/validation";
+import { publishDealToTelegram } from "@/lib/telegram";
 
 export async function GET(req: NextRequest) {
   const db = readDb();
@@ -133,7 +134,16 @@ export async function POST(req: NextRequest) {
     db.deals.unshift(newDeal);
     writeDb(db);
 
-    return NextResponse.json({ deal: newDeal }, { status: 201 });
+    let telegramPosted = false;
+    if (body.autoPostTelegram !== false) {
+      const tgResult = await publishDealToTelegram(newDeal, db.settings);
+      telegramPosted = tgResult.ok;
+    }
+
+    return NextResponse.json(
+      { deal: newDeal, telegramPosted },
+      { status: 201 }
+    );
   } catch {
     return NextResponse.json({ error: "Invalid deal payload" }, { status: 400 });
   }

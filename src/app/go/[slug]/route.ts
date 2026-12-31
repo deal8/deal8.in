@@ -54,10 +54,12 @@ export async function GET(
 
   const targetStore = useFallback ? deal.fallbackStore! : deal.primaryStore;
   const rawTargetUrl = useFallback ? deal.fallbackUrl! : deal.primaryUrl;
+  const source = resolveTrafficSource(req);
   const destinationUrl = buildAffiliateUrl(
     rawTargetUrl,
     targetStore,
-    db.settings
+    db.settings,
+    source
   );
 
   const ua = (req.headers.get("user-agent") || "").toLowerCase();
@@ -67,7 +69,6 @@ export async function GET(
     );
 
   if (!isBot) {
-    const source = resolveTrafficSource(req);
     const clickId = `clk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const referrer = req.headers.get("referer") || "direct";
 

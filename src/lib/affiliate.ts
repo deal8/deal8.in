@@ -17,11 +17,15 @@ const ALREADY_MONETIZED_HOSTS = [
 export function buildAffiliateUrl(
   rawUrl: string,
   store: string,
-  settings: SiteSettings
+  settings: SiteSettings,
+  subId?: string
 ): string {
   try {
     const url = new URL(rawUrl);
     const host = url.hostname.toLowerCase();
+    const cleanSubId = subId
+      ? subId.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32)
+      : "";
 
     if (
       store === "Amazon" ||
@@ -30,6 +34,9 @@ export function buildAffiliateUrl(
     ) {
       if (settings.amazonTag && !url.searchParams.has("tag")) {
         url.searchParams.set("tag", settings.amazonTag);
+      }
+      if (cleanSubId && !url.searchParams.has("ascsubtag")) {
+        url.searchParams.set("ascsubtag", cleanSubId);
       }
       return url.toString();
     }
@@ -40,9 +47,12 @@ export function buildAffiliateUrl(
       url.searchParams.has("tag");
 
     if (!isAlreadyMonetized && settings.cuelinksId) {
+      const subParam = cleanSubId
+        ? `&subid=${encodeURIComponent(cleanSubId)}`
+        : "";
       return `https://linksredirect.com/?cid=${encodeURIComponent(
         settings.cuelinksId
-      )}&source=linkkit&url=${encodeURIComponent(url.toString())}`;
+      )}&source=linkkit${subParam}&url=${encodeURIComponent(url.toString())}`;
     }
 
     return url.toString();
