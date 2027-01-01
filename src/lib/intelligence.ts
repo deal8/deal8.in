@@ -331,62 +331,135 @@ export function detectStoreFromUrl(rawUrl: string): StoreName {
 
 export function detectCategoryFromText(
   text: string,
-  store?: StoreName
+  store?: StoreName,
+  extra?: { url?: string; description?: string; storeName?: string }
 ): CategoryName {
-  const lower = text.toLowerCase();
+  const result = classifyCategoryInternal(text, store, extra);
+  return result.category;
+}
 
-  if (
-    /\b(earbud|earbuds|headphone|headphones|earphone|earphones|tws|anc|speaker|soundbar|neckband|airpods|buds|audio)\b/i.test(
-      lower
-    )
-  ) {
-    return "Audio";
+export function classifyCategoryWithConfidence(
+  text: string,
+  store?: StoreName,
+  extra?: { url?: string; description?: string; storeName?: string }
+): { category: CategoryName; confidence: number } {
+  return classifyCategoryInternal(text, store, extra);
+}
+
+function normalizeForCategory(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[_/]+/g, " ")
+    .replace(/https?:\/\/[^/\s]+/g, (m) => m.replace(/[.-]/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function scorePatterns(haystack: string, patterns: [RegExp, number][]): number {
+  let total = 0;
+  for (const [regex, weight] of patterns) {
+    if (regex.test(haystack)) total += weight;
+  }
+  return total;
+}
+
+function classifyCategoryInternal(
+  titleOrText: string,
+  store?: StoreName,
+  extra?: { url?: string; description?: string; storeName?: string }
+): { category: CategoryName; confidence: number } {
+  // Primary text (title) carries highest weight; URL/storeName next; description lowest to avoid boilerplate pollution
+  const primary = normalizeForCategory(titleOrText);
+  const urlText = normalizeForCategory(extra?.url || "");
+  const storeText = normalizeForCategory(extra?.storeName || "");
+  const descText = normalizeForCategory(extra?.description || "");
+
+  // Clean misleading generic phrases before scoring
+  const scrub = (s: string) =>
+    s
+      .replace(/\b(work from home|home delivery|at home|top rated|top quality|top brand|top load|top-load|table top|counter top|cook\s*top|top\s+\d+|laptop|desktop)\b/g, " ")
+      .replace(/\s+/g, " ");
+
+  const primaryClean = scrub(primary);
+  const urlClean = scrub(urlText);
+  const descClean = scrub(descText);
+
+  const AUDIO_PATTERNS: [RegExp, number][] = [
+    [/\b(earbud|earbuds|earphone|earphones|headphone|headphones|headset|tws|soundbar|neckband|airpods|in-ear|over-ear|iem|subwoofer|home\s*theatre|home\s*theater|bluetooth\s*speaker|party\s*speaker|portable\s*speaker|wireless\s*speaker)\b/, 5],
+    [/\b(speaker|speakers|anc|bass|audio|mic|microphone|studio\s*monitor|dac|amp|amplifier)\b/, 3],
+    [/\b(galaxy\s*buds|oneplus\s*buds|nord\s*buds|realme\s*buds|boat\s*airdopes|airdopes|noise\s*buds|jbl|bose|sennheiser|sony\s*wh|sony\s*wf|marshall|skullcandy|boult)\b/, 4],
+  ];
+
+  const BEAUTY_PATTERNS: [RegExp, number][] = [
+    [/\b(serum|face\s*wash|facewash|sunscreen|moisturizer|moisturiser|cleanser|toner|shampoo|conditioner|trimmer|shaver|epilator|perfume|deodorant|deo|eau\s*de\s*parfum|edp|edt|cologne|lipstick|lip\s*gloss|lip\s*balm|kajal|eyeliner|mascara|foundation|concealer|primer|blush|highlighter|eyeshadow|makeup|skincare|skin\s*care|hair\s*care|hair\s*oil|hair\s*mask|hair\s*serum|beard\s*oil|body\s*wash|shower\s*gel|scrub|face\s*mask|sheet\s*mask|lotion|body\s*butter|razor|blades|grooming|straightener|curler|hair\s*dryer|dry\s*shampoo|cotton\s*buds)\b/, 5],
+    [/\b(spf\s*\d+|niacinamide|vitamin\s*c|salicylic|hyaluronic|retinol|ceramide|glycolic|paraben|sulfate|sulphate|derma|fragrance|scent|glow|matte\s*lip|anti\s*aging|acne)\b/, 3],
+    [/\b((face|hand|body|night|day|eye|sun|bb|cc|cold|shaving|moisturiz\w*|anti[\s-]*aging|fairness|hair)\s+cream|cream\s+(for\s+face|for\s+skin|for\s+dry|for\s+oily|for\s+men|for\s+women|gel|lotion|cleanser|moisturizer))\b/, 4],
+    [/\b(nykaa|minimalist|dot\s*&?\s*key|derma\s*co|plum|mamaearth|mcaffeine|loreal|maybelline|lakme|sugar\s*cosmetics|beardo|ustraa|bombay\s*shaving|pilgrim|cetaphil|neutrogena|nivea|dove|garnier|foxtale|aqualogica|wishcare|bellavita|bella\s*vita|renee|swiss\s*beauty|mars\s*cosmetics|insight)\b/, 4],
+  ];
+
+  const FASHION_PATTERNS: [RegExp, number][] = [
+    [/\b(t-?shirt|t-?shirts|tshirt|tshirts|shirt|shirts|tee|tees|overshirt|polo|polos|henley|hoodie|hoodies|sweatshirt|sweatshirts|sweater|sweaters|pullover|cardigan|jacket|jackets|bomber|varsity|puffer|windcheater|blazer|blazers|coat|coats|overcoat|jeans|denim|denims|trouser|trousers|pant|pants|chino|chinos|cargo|cargos|jogger|joggers|track\s*pant|track\s*pants|trackpant|trackpants|tracksuit|short|shorts|bermuda|pyjama|pajama|nightwear|night\s*suit|co-?ord|coord|kurta|kurtas|kurti|kurtis|saree|sarees|lehenga|dupatta|blouse|anarkali|salwar|palazzo|churidar|sherwani|dhoti|ethnic|dress|dresses|frock|gown|jumpsuit|romper|skirt|skirts|tunic|tunics|shrug|poncho|kaftan|legging|leggings|jeggings|innerwear|boxer|boxers|brief|briefs|bra|panties|lingerie|camisole|socks|sock|undershirt|vest|swimwear|bikini)\b/, 5],
+    [/\b(sneaker|sneakers|shoe|shoes|sandal|sandals|slipper|slippers|slider|sliders|flip[\s-]*flop|flip[\s-]*flops|clogs|crocs|loafer|loafers|boot|boots|heel|heels|flat|flats|wedge|wedges|mule|mules|moccasin|oxford|derby|brogue|footwear|chappal|juttis|jutti)\b/, 5],
+    [/\b(bag|bags|handbag|handbags|tote|sling\s*bag|clutch|purse|satchel|backpack|backpacks|rucksack|trolley|luggage|suitcase|duffel|wallet|wallets|belt|belts|sunglass|sunglasses|eyewear|spectacle|cap|caps|hat|hats|beanie|scarf|stole|muffler|necktie|bow\s*tie|jewellery|jewelry|necklace|earring|earrings|bracelet|ring|bangle|anklet|pendant)\b/, 4],
+    [/\b(apparel|clothing|clothes|cloth|garment|garments|outfit|menswear|womenswear|kidswear|fashion|oversized|slim\s*fit|regular\s*fit|relaxed\s*fit|straight\s*fit|wide\s*leg|baggy|crew\s*neck|round\s*neck|v-?neck|collared|full\s*sleeve|half\s*sleeve|sleeveless|printed\s*tee|cotton\s+shirt|linen\s+shirt|flannel|chiffon|georgette|rayon|viscose|fleece|knitwear|activewear|sportswear|athleisure|western\s*wear)\b/, 3],
+    [/\b(myntra|ajio|souled\s*store|souledstore|bewakoof|snitch|bonkers|rare\s*rabbit|damensch|xyxx|jockey|levis|levi's|zara|uniqlo|allen\s*solly|van\s*heusen|peter\s*england|louis\s*philippe|us\s*polo|u\.s\.\s*polo|puma|adidas|nike|reebok|woodland|bata|campus|red\s*tape|sparx|westside|zudio|fabindia|biba|libas|urbanic|savana|nobero|veirdo|powerlook|beyoung|the\s*bear\s*house|thebearhouse|march\s*tee|bombay\s*shirt|pantaloons|max\s*fashion|jack\s*&?\s*jones|tommy\s*hilfiger|calvin\s*klein|h&m|hm\s+com|fastrack|titan|fossil|casio|g-?shock|lenskart|clovia|zivame|jockey|superdry|gap|mango|vero\s*moda|only|flying\s*machine|wrangler|pepe\s*jeans|spykar|mufti|indian\s*terrain|monte\s*carlo|blackberrys|raymond|manyavar|faballey|indya|aurelia|w\s+for\s+woman|soch|melange|hrx|roadster|highlander|locomotive|ketch|tokyo\s*talkies|sassafras|anouk|here&now|mast\s*&\s*harbour|campus\s*sutra|stylight|mokobara|american\s*tourister|skybags|wildcraft|safari)\b/, 4],
+    [/\b(analog\s*watch|leather\s*watch|chronograph|quartz\s*watch|wristwatch)\b/, 4],
+  ];
+
+  const HOME_PATTERNS: [RegExp, number][] = [
+    [/\b(blender|mixer|grinder|juicer|toaster|kettle|electric\s*kettle|air\s*fryer|microwave|otg|induction|cooktop|stove|gas\s*stove|chimney|cookware|frying\s*pan|kadhai|tawa|pressure\s*cooker|rice\s*cooker|coffee\s*maker|espresso|water\s*purifier|ro\s*purifier|geyser|heater|room\s*heater|air\s*cooler|fan|ceiling\s*fan|table\s*fan|iron|garment\s*steamer|vacuum\s*cleaner|robot\s*vacuum|mop|spin\s*mop)\b/, 5],
+    [/\b(bottle|water\s*bottle|flask|thermos|sipper|mug|tumbler|container|jars?|lunch\s*box|tiffin|kitchen|cutlery|dinner\s*set|glassware|plate|bowl|bedsheet|bed\s*sheet|pillow|cushion|blanket|comforter|quilt|mattress|curtain|curtains|towel|bath\s*towel|bath\s*mat|door\s*mat|carpet|rug|lamp|table\s*lamp|floor\s*lamp|decor|wall\s*art|clock|mirror|organizer|organiser|storage\s*box|rack|shelf|wardrobe|sofa|chair|office\s*chair|study\s*table|desk|furniture|planter|candle|diffuser)\b/, 4],
+    [/\b(prestige|hawkins|milton|cello|borosil|pigeon|bajaj|philips\s*kitchen|havells|crompton|atomberg|wakefit|sleepwell|d'decor|solimo|ikea|pepperfry|urban\s*ladder|agaro|kent|aquaguard|eureka\s*forbes|wonderchef|bergner|stahl)\b/, 3],
+  ];
+
+  const FITNESS_PATTERNS: [RegExp, number][] = [
+    [/\b(gym|fitness|workout|protein|whey|creatine|bcaa|pre[\s-]*workout|mass\s*gainer|multivitamin|omega\s*3|fish\s*oil|supplement|shaker|dumbbell|dumbbells|barbell|kettlebell|weight\s*plate|pull[\s-]*up\s*bar|push[\s-]*up\s*bar|yoga\s*mat|exercise\s*mat|foam\s*roller|resistance\s*band|gripper|hand\s*gripper|skipping\s*rope|jump\s*rope|treadmill|exercise\s*bike|cycle|bicycle|badminton|cricket\s*bat|football|basketball|tennis|skating|gym\s*bag|knee\s*sleeve|wrist\s*wrap|lifting\s*belt|ab\s*roller)\b/, 5],
+    [/\b(muscleblaze|optimum\s*nutrition|myprotein|avvatar|as-?it-?is|nakpro|wellcore|gnc|fast&up|carbamide\s*forte|boldfit|nivia|yonex|cosco|sg\s*cricket|kobo|cockatoo|reach\s*fitness|cult\.?fit|cultsport|healthkart)\b/, 4],
+  ];
+
+  const TECH_PATTERNS: [RegExp, number][] = [
+    [/\b(laptop|laptops|macbook|ultrabook|chromebook|desktop|pc\s*build|monitor|gaming\s*monitor|ipad|tablet|tab\s+s\d|kindle|smartphone|mobile\s*phone|iphone|android\s*phone|5g\s*phone|charger|fast\s*charger|adapter|gan\s*charger|power\s*bank|powerbank|charging\s*cable|usb[\s-]*c|lightning\s*cable|hdmi|hub|dock|keyboard|mechanical\s*keyboard|mouse|gaming\s*mouse|webcam|microphone|ssd|nvme|hard\s*drive|hdd|pendrive|pen\s*drive|flash\s*drive|memory\s*card|sd\s*card|router|wifi\s*6|mesh\s*wifi|smart\s*watch|smartwatch|fitness\s*tracker|fitness\s*band|apple\s*watch|camera|dslr|mirrorless|action\s*camera|gimbal|tripod|drone|projector|smart\s*tv|led\s*tv|4k\s*tv|fire\s*tv|graphics\s*card|gpu|processor|cpu|ram|motherboard|UPS|inverter|smart\s*plug|smart\s*bulb|gadget|gadgets)\b/, 5],
+    [/\b(mah|watt|watts|65w|45w|30w|20w|100w|120w|pd\s*\d+|type[\s-]*c|usb\s*3|bluetooth\s*5|ryzen|intel\s*core|ddr[45]|tb\s*ssd|gb\s*ram|4k|120hz|144hz|amoled|oled|ips\s*panel|wifi|wireless\s*charging|magsafe)\b/, 3],
+    [/\b(apple|samsung|oneplus|xiaomi|redmi|poco|realme|iqoo|vivo|oppo|motorola|nothing\s*phone|asus|lenovo|hp|dell|acer|msi|logitech|razer|corsair|hyperx|portronics|ambrane|anker|ugreen|belkin|spigen|sandisk|kingston|crucial|western\s*digital|seagate|tp-?link|d-?link|canon|nikon|gopro|dji|insta360|fire[\s-]*boltt|amazfit|garmin|coros)\b/, 3],
+  ];
+
+  const categories: { name: CategoryName; patterns: [RegExp, number][] }[] = [
+    { name: "Fashion", patterns: FASHION_PATTERNS },
+    { name: "Beauty & Grooming", patterns: BEAUTY_PATTERNS },
+    { name: "Audio", patterns: AUDIO_PATTERNS },
+    { name: "Home & Kitchen", patterns: HOME_PATTERNS },
+    { name: "Fitness", patterns: FITNESS_PATTERNS },
+    { name: "Tech & Gadgets", patterns: TECH_PATTERNS },
+  ];
+
+  let bestCategory: CategoryName | null = null;
+  let bestScore = 0;
+
+  for (const cat of categories) {
+    // Title gets 3x weight, URL/store name 2x weight, description 1x weight
+    const sPrimary = scorePatterns(primaryClean, cat.patterns) * 3;
+    const sUrl = scorePatterns(urlClean, cat.patterns) * 2;
+    const sStore = scorePatterns(storeText, cat.patterns) * 2;
+    const sDesc = scorePatterns(descClean, cat.patterns) * 1;
+    const total = sPrimary + sUrl + sStore + sDesc;
+    if (total > bestScore) {
+      bestScore = total;
+      bestCategory = cat.name;
+    }
   }
 
-  if (
-    /\b(serum|face\s*wash|sunscreen|moisturizer|cleanser|toner|shampoo|conditioner|trimmer|shaver|perfume|deodorant|lipstick|kajal|makeup|skincare|hair|beard|lotion|cream|nykaa)\b/i.test(
-      lower
-    )
-  ) {
-    return "Beauty & Grooming";
-  }
-
-  if (
-    /\b(sneaker|sneakers|shoe|shoes|sandal|slipper|loafer|boot|shirt|t-shirt|tshirt|tee|overshirt|hoodie|sweatshirt|jacket|jeans|trouser|pant|kurta|saree|dress|top|legging|bag|backpack|trolley|luggage|suitcase|duffel|wallet|belt|watch|sunglass|cap|apparel|clothing|footwear)\b/i.test(
-      lower
-    )
-  ) {
-    return "Fashion";
-  }
-
-  if (
-    /\b(blender|mixer|grinder|toaster|kettle|cookware|pan|tawa|pressure\s*cooker|bottle|flask|thermos|container|lunch\s*box|kitchen|home|decor|lamp|curtain|bedsheet|pillow|mattress|vacuum|mop|organizer|storage|chair|table)\b/i.test(
-      lower
-    )
-  ) {
-    return "Home & Kitchen";
-  }
-
-  if (
-    /\b(gym|fitness|workout|protein|whey|creatine|dumbbell|kettlebell|yoga|mat|resistance\s*band|gripper|skipping|treadmill|cycle|sport|running)\b/i.test(
-      lower
-    )
-  ) {
-    return "Fitness";
-  }
-
-  if (
-    /\b(laptop|macbook|ipad|tablet|phone|mobile|charger|adapter|gan|powerbank|power\s*bank|cable|usb|hdmi|keyboard|mouse|monitor|webcam|ssd|pendrive|router|smartwatch|camera|tripod|ssd)\b/i.test(
-      lower
-    )
-  ) {
-    return "Tech & Gadgets";
+  if (bestCategory && bestScore > 0) {
+    return { category: bestCategory, confidence: bestScore };
   }
 
   // Store-aware smart fallback when URL/title has no explicit keyword
-  if (store === "Myntra" || store === "Ajio") return "Fashion";
-  if (store === "Nykaa") return "Beauty & Grooming";
-  return "Tech & Gadgets";
+  if (store === "Myntra" || store === "Ajio") {
+    return { category: "Fashion", confidence: 5 };
+  }
+  if (store === "Nykaa") {
+    return { category: "Beauty & Grooming", confidence: 5 };
+  }
+  return { category: "Tech & Gadgets", confidence: 0 };
 }
 
 function decodeHtmlEntities(str: string): string {
@@ -861,10 +934,10 @@ export async function extractDealFromUrl(
     }
   }
 
-  const category = detectCategoryFromText(
-    `${title} ${description} ${rawUrl}`,
-    store
-  );
+  const category = detectCategoryFromText(title, store, {
+    url: rawUrl,
+    description,
+  });
   let highlights = buildSmartHighlights(
     title,
     description,

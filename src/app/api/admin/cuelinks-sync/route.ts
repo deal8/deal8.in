@@ -135,10 +135,11 @@ export async function POST(req: NextRequest) {
       }
 
       const store = detectStoreFromUrl(sourceUrl || targetUrl);
-      const category = detectCategoryFromText(
-        `${title} ${offer.description || draft?.description || ""}`,
-        store
-      );
+      const category = detectCategoryFromText(title, store, {
+        url: sourceUrl || targetUrl,
+        description: String(offer.description || draft?.description || ""),
+        storeName: String(offer.store_name || ""),
+      });
 
       const newDeal: Deal = {
         id: `deal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

@@ -3,6 +3,7 @@ import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount, slugify } from "@/lib/affiliate";
 import {
+  classifyCategoryWithConfidence,
   computeDealScore,
   detectCategoryFromText,
   detectStoreFromUrl,
@@ -248,10 +249,11 @@ async function runAutopilot(req: NextRequest) {
             }
 
             const store = detectStoreFromUrl(sourceUrl || targetUrl);
-            const category = detectCategoryFromText(
-              `${title} ${offer.description || draft?.description || ""}`,
-              store
-            );
+            const category = detectCategoryFromText(title, store, {
+              url: sourceUrl || targetUrl,
+              description: String(offer.description || draft?.description || ""),
+              storeName: String(offer.store_name || ""),
+            });
 
             const newDeal: Deal = {
               id: `deal-ap-${Date.now()}-${newlyImported.length}`,
@@ -355,6 +357,12 @@ async function runAutopilot(req: NextRequest) {
             finalSlug = `${baseSlug}-${counter++}`;
           }
 
+          const rssStore = draft.primaryStore || detectStoreFromUrl(item.productUrl);
+          const rssCategory = detectCategoryFromText(title, rssStore, {
+            url: item.productUrl,
+            description: String(draft.description || ""),
+          });
+
           const newDeal: Deal = {
             id: `deal-rss-${Date.now()}-${newlyImported.length}`,
             slug: finalSlug,
@@ -362,12 +370,12 @@ async function runAutopilot(req: NextRequest) {
             description: String(draft.description || title).trim().slice(0, 220),
             highlights: draft.highlights || [],
             imageUrl: bestImage,
-            category: draft.category || "Tech & Gadgets",
+            category: rssCategory,
             originalPrice,
             dealPrice,
             discountPercent,
             priceHistory: [{ date: nowIso.slice(0, 10), price: dealPrice }],
-            primaryStore: draft.primaryStore || detectStoreFromUrl(item.productUrl),
+            primaryStore: rssStore,
             primaryUrl: item.productUrl,
             collections: [],
             badge:
@@ -426,7 +434,21 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
-  // 4) Auto-sync smart collections (create when >=2 deals match, delete empty auto collections)
+  // 4) Self-heal any previously miscategorized deals (only when confident keyword match disagrees)
+  let recategorizedCount = 0;
+  for (const deal of db.deals) {
+    const check = classifyCategoryWithConfidence(deal.title, deal.primaryStore, {
+      url: deal.primaryUrl,
+      description: deal.description,
+    });
+    if (check.confidence >= 8 && check.category !== deal.category) {
+      deal.category = check.category;
+      deal.updatedAt = nowIso;
+      recategorizedCount++;
+    }
+  }
+
+  // 5) Auto-sync smart collections (create when >=2 deals match, delete empty auto collections)
   const colSync = syncAutoCollections(db);
 
   const totalActiveDeals = db.deals.filter((d) => d.status === "active").length;
@@ -463,6 +485,7 @@ async function runAutopilot(req: NextRequest) {
     telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
     removedCount,
+    recategorizedCount,
     collectionsCreated: colSync.created,
     collectionsRemoved: colSync.removed,
     totalActiveDeals,
