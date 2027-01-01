@@ -39,6 +39,8 @@ export function DealCard({ deal }: DealCardProps) {
           <img
             src={imgSrc}
             alt={deal.title}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgSrc(FALLBACK_IMG)}
             className={`max-w-full max-h-full w-auto h-auto object-contain group-hover:scale-105 transition-transform duration-300 ${
@@ -115,7 +117,7 @@ export function DealCard({ deal }: DealCardProps) {
           <button
             type="button"
             onClick={() => {
-              navigator.clipboard.writeText(deal.couponCode!);
+              navigator.clipboard?.writeText(deal.couponCode!).catch(() => {});
               setCopiedCode(true);
               setTimeout(() => setCopiedCode(false), 1800);
             }}

@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ExternalLink, Sparkles } from "lucide-react";
 import { Deal } from "@/lib/types";
 import { formatINR } from "@/lib/affiliate";
 import { computeDealScore } from "@/lib/intelligence";
+
+const HERO_FALLBACK_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="#ffffff"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="600">deal8.in</text></svg>`
+  );
 
 interface HeroDealCarouselProps {
   deals: Deal[];
@@ -25,6 +31,8 @@ const FALLBACK_BANNER_THEMES = [
 export function HeroDealCarousel({ deals }: HeroDealCarouselProps) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [brokenIds, setBrokenIds] = useState<Record<string, boolean>>({});
+  const touchStartX = useRef<number | null>(null);
 
   // Automatically pick the top 6 best active deals (highest Deal Score + real discount + real image)
   const spotlightDeals = useMemo(() => {
@@ -70,6 +78,20 @@ export function HeroDealCarousel({ deals }: HeroDealCarouselProps) {
       aria-label="Top Featured Deals"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+        setPaused(true);
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStartX.current;
+        const end = e.changedTouches[0]?.clientX ?? null;
+        touchStartX.current = null;
+        setPaused(false);
+        if (start === null || end === null || count <= 1) return;
+        const delta = start - end;
+        if (delta > 45) goNext();
+        else if (delta < -45) goPrev();
+      }}
       className={`relative rounded-2xl bg-gradient-to-r ${theme} text-white overflow-hidden shadow-sm transition-colors duration-500`}
     >
       {/* Subtle ambient glow */}
@@ -142,9 +164,16 @@ export function HeroDealCarousel({ deals }: HeroDealCarouselProps) {
           <div className="w-full max-w-[150px] sm:max-w-[210px] aspect-square rounded-2xl bg-white p-2.5 sm:p-4 shadow-xl flex items-center justify-center overflow-hidden">
             <img
               key={current.id}
-              src={current.imageUrl}
+              src={brokenIds[current.id] ? HERO_FALLBACK_IMG : current.imageUrl}
               alt={current.title}
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
+              onError={() =>
+                setBrokenIds((prev) =>
+                  prev[current.id] ? prev : { ...prev, [current.id]: true }
+                )
+              }
               className="max-w-full max-h-full w-auto h-auto object-contain transition-transform duration-300 hover:scale-105"
             />
           </div>

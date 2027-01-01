@@ -97,7 +97,7 @@ export function AlertSubscribeBox() {
                       ? "Enter WhatsApp number (e.g. 9876543210)"
                       : "Enter your email address"
                   }
-                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-orange-500"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-orange-500"
                 />
                 <button
                   type="submit"

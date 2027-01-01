@@ -216,7 +216,7 @@ export function HomeClient({
       {!activeCollection && !storePageTitle && (
         <nav
           aria-label="Categories"
-          className={`sticky top-[106px] md:top-16 z-30 bg-white/95 supports-[backdrop-filter]:bg-white/80 backdrop-blur-md border-b border-slate-200/75 transition-shadow duration-150 ${
+          className={`sticky top-[107px] md:top-[65px] z-30 bg-white/95 supports-[backdrop-filter]:bg-white/80 backdrop-blur-md border-b border-slate-200/75 transition-shadow duration-150 ${
             isScrolled ? "shadow-[0_4px_14px_rgba(15,23,42,0.06)]" : ""
           }`}
         >
@@ -411,7 +411,14 @@ export function HomeClient({
                   onClick={() => setBudgetFilter("all")}
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold"
                 >
-                  {budgetFilter} <X className="w-3 h-3" />
+                  {budgetFilter === "under499"
+                    ? "Under ₹499"
+                    : budgetFilter === "under999"
+                    ? "Under ₹999"
+                    : budgetFilter === "under1999"
+                    ? "Under ₹1,999"
+                    : "50%+ Off"}{" "}
+                  <X className="w-3 h-3" />
                 </button>
               )}
               {savedOnly && (
