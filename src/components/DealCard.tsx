@@ -39,7 +39,7 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
   const dealScore = computeDealScore(deal);
 
   return (
-    <article className="group bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-lg hover:shadow-slate-200/70 hover:-translate-y-0.5 hover:border-orange-200 transition-all duration-200 flex flex-col overflow-hidden">
+    <article className="group h-full bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-lg hover:shadow-slate-200/70 hover:-translate-y-0.5 hover:border-orange-200 transition-all duration-200 flex flex-col overflow-hidden">
       <Link
         href={`/deal/${deal.slug}`}
         className="relative aspect-[4/3] bg-slate-100 overflow-hidden block"
@@ -156,10 +156,10 @@ export function DealCard({ deal, onOpenDetails }: DealCardProps) {
               href={`/go/${deal.slug}`}
               target="_blank"
               rel="nofollow sponsored noopener noreferrer"
-              className={`flex-1 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition ${
+              className={`flex-1 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-all duration-200 active:scale-[0.97] ${
                 isExpired
                   ? "bg-slate-200 text-slate-600 hover:bg-slate-300"
-                  : "bg-slate-900 text-white hover:bg-orange-600 shadow-xs"
+                  : "bg-slate-900 text-white hover:bg-orange-600 hover:shadow-md hover:shadow-orange-500/20 shadow-xs"
               }`}
             >
               <span>Grab Deal</span>

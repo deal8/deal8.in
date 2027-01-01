@@ -27,6 +27,7 @@ import { DealCard } from "./DealCard";
 import { DealModal } from "./DealModal";
 import { DealFinderBar } from "./DealFinderBar";
 import { AlertSubscribeBox } from "./AlertSubscribeBox";
+import { ScrollToTop } from "./ScrollToTop";
 
 interface HomeClientProps {
   initialDeals: Deal[];
@@ -196,6 +197,28 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
+      {/* Sleek Animated Live Trust Ticker */}
+      <div className="bg-slate-950 text-slate-200 text-[11px] font-semibold border-b border-slate-800 overflow-hidden select-none">
+        <div className="animate-ticker py-1.5">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="flex items-center gap-8 pr-8 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Live Verified Price Drops
+              </span>
+              <span className="text-orange-400">•</span>
+              <span>Auto-Updated Every 2 Hours</span>
+              <span className="text-orange-400">•</span>
+              <span>Amazon, Flipkart, Myntra &amp; Top D2C Brands</span>
+              <span className="text-orange-400">•</span>
+              <span>1-Tap Coupon Copy &amp; Direct Store Links</span>
+              <span className="text-orange-400">•</span>
+              <span>Zero Fake MRPs • Zero Expired Clutter</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-8">
         {noticeBanner && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium">
@@ -248,9 +271,9 @@ export function HomeClient({
           </section>
         ) : (
           <>
-            <section className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white p-4 sm:p-9 lg:p-10 relative overflow-hidden shadow-lg shadow-slate-900/10">
-              <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-orange-500/20 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+            <section className="animate-fade-up rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white p-4 sm:p-9 lg:p-10 relative overflow-hidden shadow-xl shadow-slate-900/15">
+              <div className="animate-pulse-glow pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-orange-500/25 blur-3xl" />
+              <div className="animate-pulse-glow pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl" />
               <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
                 <div className="lg:col-span-8">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-[11px] sm:text-xs font-semibold mb-2.5 sm:mb-4">
@@ -287,7 +310,7 @@ export function HomeClient({
                 </div>
 
                 {/* Branded Trust Showcase (replaces generic Flame icon) */}
-                <div className="hidden lg:flex lg:col-span-4 flex-col items-center justify-center bg-white/5 border border-white/10 rounded-3xl p-6 text-center space-y-4 backdrop-blur-xs">
+                <div className="animate-float hidden lg:flex lg:col-span-4 flex-col items-center justify-center bg-white/[0.06] border border-white/15 rounded-3xl p-6 text-center space-y-4 backdrop-blur-sm shadow-2xl">
                   <img
                     src="/logo.svg"
                     alt="deal8.in"
@@ -323,8 +346,8 @@ export function HomeClient({
 
         {/* Flipkart-Style Visual Category Strip */}
         {!activeCollection && (
-          <section className="bg-white rounded-2xl border border-slate-200/90 px-2.5 sm:px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar sm:justify-around">
+          <section className="bg-white rounded-2xl border border-slate-200/90 px-2.5 sm:px-4 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory sm:justify-around">
               {CATEGORY_ITEMS.map(({ key, label, Icon, tone }) => {
                 const active = selectedCategory === key;
                 return (
@@ -332,10 +355,10 @@ export function HomeClient({
                     key={key}
                     type="button"
                     onClick={() => setSelectedCategory(key)}
-                    className={`flex flex-col items-center gap-1.5 min-w-[66px] sm:min-w-[84px] py-1.5 px-2 rounded-xl transition shrink-0 ${
+                    className={`snap-start flex flex-col items-center gap-1.5 min-w-[66px] sm:min-w-[84px] py-1.5 px-2 rounded-xl transition-all duration-200 active:scale-95 shrink-0 ${
                       active
-                        ? "bg-orange-50 ring-1 ring-orange-300"
-                        : "hover:bg-slate-50"
+                        ? "bg-orange-50 ring-1 ring-orange-300 shadow-xs"
+                        : "hover:bg-slate-50 hover:-translate-y-0.5"
                     }`}
                   >
                     <div
@@ -563,12 +586,17 @@ export function HomeClient({
                 {(savedOnly
                   ? deals.filter((d) => savedIds.includes(d.id))
                   : deals
-                ).map((deal) => (
-                  <DealCard
+                ).map((deal, idx) => (
+                  <div
                     key={deal.id}
-                    deal={deal}
-                    onOpenDetails={(d) => setActiveDeal(d)}
-                  />
+                    className="animate-fade-up flex flex-col"
+                    style={{ animationDelay: `${Math.min(idx * 45, 360)}ms` }}
+                  >
+                    <DealCard
+                      deal={deal}
+                      onOpenDetails={(d) => setActiveDeal(d)}
+                    />
+                  </div>
                 ))}
               </div>
 
@@ -603,12 +631,12 @@ export function HomeClient({
                 Curated Collections
               </h2>
             </div>
-            <div className="flex overflow-x-auto no-scrollbar gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4">
               {collections.map((col) => (
                 <Link
                   key={col.id}
                   href={`/collections/${col.slug}`}
-                  className={`group rounded-2xl p-4 bg-gradient-to-br ${col.accentColor} text-white shadow-xs hover:shadow-md transition flex flex-col justify-between min-h-[104px] min-w-[235px] sm:min-w-0 shrink-0 sm:shrink`}
+                  className={`snap-start group rounded-2xl p-4 bg-gradient-to-br ${col.accentColor} text-white shadow-xs hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex flex-col justify-between min-h-[104px] min-w-[235px] sm:min-w-0 shrink-0 sm:shrink`}
                 >
                   <div>
                     <h3 className="font-bold text-sm sm:text-base leading-snug">
@@ -633,6 +661,7 @@ export function HomeClient({
       <Footer />
 
       <DealModal deal={activeDeal} onClose={() => setActiveDeal(null)} />
+      <ScrollToTop />
     </div>
   );
 }
