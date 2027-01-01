@@ -88,7 +88,17 @@ export function HomeClient({
   const { savedIds } = useSavedDeals();
 
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 56);
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        // Hysteresis prevents jitter/flicker right at the scroll threshold
+        setIsScrolled((prev) => (prev ? y > 28 : y > 96));
+        ticking = false;
+      });
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -202,11 +212,11 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      {/* Sticky Morphing Category Bar: crisp minimal icons at top -> sleek text underline on scroll */}
+      {/* Sticky Morphing Category Bar: 60fps GPU-smooth, zero jitter */}
       {!activeCollection && !storePageTitle && (
         <nav
           aria-label="Categories"
-          className={`sticky top-[106px] md:top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-shadow duration-200 ${
+          className={`sticky top-[106px] md:top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-shadow duration-150 will-change-transform ${
             isScrolled ? "shadow-[0_2px_10px_rgba(15,23,42,0.06)]" : ""
           }`}
         >
@@ -218,29 +228,23 @@ export function HomeClient({
                   key={key}
                   type="button"
                   onClick={() => setSelectedCategory(key)}
-                  className={`relative flex flex-col md:flex-row items-center justify-center md:gap-1.5 px-0.5 md:px-0 transition-all duration-200 cursor-pointer ${
-                    isScrolled ? "py-2.5 md:py-2.5" : "py-2 md:py-3"
-                  } ${
+                  className={`relative flex flex-col md:flex-row items-center justify-center md:gap-1.5 px-0.5 md:px-0 py-2 md:py-2.5 cursor-pointer ${
                     active
                       ? "text-orange-600"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {/* Clean monochrome thin-stroke icon (smoothly collapses when scrolled!) */}
-                  <span
-                    className={`overflow-hidden transition-all duration-200 flex items-center justify-center ${
-                      isScrolled
-                        ? "max-h-0 opacity-0 md:max-w-0"
-                        : "max-h-7 opacity-100 mb-0.5 md:mb-0"
-                    }`}
-                  >
-                    <Icon
-                      className={`w-[18px] h-[18px] md:w-4 md:h-4 ${
-                        active ? "text-orange-600" : "text-slate-500"
-                      }`}
-                      strokeWidth={active ? 2.2 : 1.75}
-                    />
-                  </span>
+                  {/* Show clean icon at top, hide cleanly on scroll (zero layout reflow!) */}
+                  {!isScrolled && (
+                    <span className="flex items-center justify-center mb-0.5 md:mb-0">
+                      <Icon
+                        className={`w-[18px] h-[18px] md:w-4 md:h-4 ${
+                          active ? "text-orange-600" : "text-slate-500"
+                        }`}
+                        strokeWidth={active ? 2.2 : 1.75}
+                      />
+                    </span>
+                  )}
 
                   <span
                     className={`text-[10.5px] sm:text-xs md:text-[13px] whitespace-nowrap leading-tight ${
