@@ -13,8 +13,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
-  const title = String(body.title || "").trim();
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const title = String(body.title || "").trim().slice(0, 80);
   if (!title) {
     return NextResponse.json(
       { error: "Collection title is required" },
@@ -23,7 +29,7 @@ export async function POST(req: NextRequest) {
   }
 
   const db = readDb();
-  const slug = slugify(body.slug || title) || `col-${Date.now()}`;
+  const slug = slugify(String(body.slug || title)) || `col-${Date.now()}`;
   if (db.collections.some((c) => c.slug === slug)) {
     return NextResponse.json(
       { error: "Collection slug already exists" },
@@ -35,8 +41,11 @@ export async function POST(req: NextRequest) {
     id: `col-${Date.now()}`,
     slug,
     title,
-    subtitle: String(body.subtitle || "").trim(),
-    accentColor: body.accentColor || "from-orange-500 to-rose-500",
+    subtitle: String(body.subtitle || "").trim().slice(0, 140),
+    accentColor:
+      typeof body.accentColor === "string" && body.accentColor.trim()
+        ? body.accentColor.trim()
+        : "from-orange-500 to-rose-500",
     featured: Boolean(body.featured ?? true),
   };
 
@@ -56,7 +65,21 @@ export async function DELETE(req: NextRequest) {
   }
 
   const db = readDb();
+  const target = db.collections.find((c) => c.id === id);
+  if (!target) {
+    return NextResponse.json(
+      { error: "Collection not found" },
+      { status: 404 }
+    );
+  }
+
   db.collections = db.collections.filter((c) => c.id !== id);
+  // Clean up orphan slug references on deals
+  for (const deal of db.deals) {
+    if (deal.collections.includes(target.slug)) {
+      deal.collections = deal.collections.filter((s) => s !== target.slug);
+    }
+  }
   writeDb(db);
   return NextResponse.json({ deleted: true });
 }

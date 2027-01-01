@@ -5,7 +5,7 @@ import { smartDealFinder } from "@/lib/intelligence";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const query = String(body?.query || "").trim();
+    const query = String(body?.query || "").trim().slice(0, 200);
 
     if (!query || query.length < 2) {
       return NextResponse.json(

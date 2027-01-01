@@ -2,6 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount } from "@/lib/affiliate";
+import { isSafeHttpUrl } from "@/lib/validation";
+
+const ALLOWED_PATCH_FIELDS = [
+  "title",
+  "slug",
+  "description",
+  "highlights",
+  "imageUrl",
+  "category",
+  "primaryStore",
+  "primaryUrl",
+  "fallbackStore",
+  "fallbackUrl",
+  "couponCode",
+  "collections",
+  "badge",
+  "status",
+] as const;
 
 export async function PATCH(
   req: NextRequest,
@@ -11,8 +29,14 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
   const { id } = await context.params;
-  const body = await req.json();
   const db = readDb();
   const idx = db.deals.findIndex((d) => d.id === id);
 
@@ -28,6 +52,54 @@ export async function PATCH(
   const dealPrice =
     body.dealPrice !== undefined ? Number(body.dealPrice) : existing.dealPrice;
 
+  if (!Number.isFinite(dealPrice) || dealPrice <= 0) {
+    return NextResponse.json(
+      { error: "Deal price must be a positive number." },
+      { status: 400 }
+    );
+  }
+  if (!Number.isFinite(originalPrice) || originalPrice < 0) {
+    return NextResponse.json(
+      { error: "Original price must be a valid number." },
+      { status: 400 }
+    );
+  }
+
+  if (body.primaryUrl !== undefined && !isSafeHttpUrl(String(body.primaryUrl))) {
+    return NextResponse.json(
+      { error: "Primary URL must be a valid http:// or https:// URL." },
+      { status: 400 }
+    );
+  }
+  if (
+    body.fallbackUrl !== undefined &&
+    body.fallbackUrl !== "" &&
+    body.fallbackUrl !== null &&
+    !isSafeHttpUrl(String(body.fallbackUrl))
+  ) {
+    return NextResponse.json(
+      { error: "Fallback URL must be a valid http:// or https:// URL." },
+      { status: 400 }
+    );
+  }
+  if (
+    body.imageUrl !== undefined &&
+    body.imageUrl !== "" &&
+    !isSafeHttpUrl(String(body.imageUrl))
+  ) {
+    return NextResponse.json(
+      { error: "Image URL must be a valid http:// or https:// URL." },
+      { status: 400 }
+    );
+  }
+
+  const safePatch: Record<string, unknown> = {};
+  for (const field of ALLOWED_PATCH_FIELDS) {
+    if (body[field] !== undefined) {
+      safePatch[field] = body[field];
+    }
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   const prevHistory = existing.priceHistory || [
     { date: existing.createdAt.slice(0, 10), price: existing.dealPrice },
@@ -39,7 +111,8 @@ export async function PATCH(
 
   const updated = {
     ...existing,
-    ...body,
+    ...safePatch,
+    id: existing.id,
     originalPrice,
     dealPrice,
     discountPercent: calculateDiscount(originalPrice, dealPrice),

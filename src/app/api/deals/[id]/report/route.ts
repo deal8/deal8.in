@@ -32,6 +32,11 @@ export async function POST(
       "unknown";
     const key = `${ip}:${id}`;
     const now = Date.now();
+    if (reportCooldowns.size > 2000) {
+      for (const [k, ts] of reportCooldowns) {
+        if (now - ts > REPORT_COOLDOWN_MS) reportCooldowns.delete(k);
+      }
+    }
     const last = reportCooldowns.get(key) || 0;
     if (now - last < REPORT_COOLDOWN_MS) {
       return NextResponse.json(
