@@ -156,8 +156,8 @@ async function runAutopilot(req: NextRequest) {
           const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
           const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
-          // Strict quality rule: require real product image + real price + (real discount OR coupon)
-          if (!bestImage || dealPrice <= 0 || (discountPercent <= 0 && !hasCoupon)) {
+          // Strict quality rule: require real product image + real price + (at least 15% OFF OR coupon)
+          if (!bestImage || dealPrice <= 0 || (discountPercent < 15 && !hasCoupon)) {
             skippedIncomplete++;
             continue;
           }

@@ -120,8 +120,8 @@ export async function POST(req: NextRequest) {
       const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
       const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
-      // Never import store logos, fake prices, or 0%-off full-price items without coupon
-      if (!bestImage || dealPrice <= 0 || (discountPercent <= 0 && !hasCoupon)) {
+      // Never import store logos, fake prices, or weak (<15% off) deals without coupon
+      if (!bestImage || dealPrice <= 0 || (discountPercent < 15 && !hasCoupon)) {
         skippedIncomplete++;
         continue;
       }
