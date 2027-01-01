@@ -8,9 +8,9 @@ export interface TelegramPublishResult {
   error?: string;
 }
 
-export const TELEGRAM_MIN_DISCOUNT_PERCENT = 40;
-export const TELEGRAM_MIN_DEAL_SCORE = 72;
-export const TELEGRAM_MAX_DAILY_POSTS = 8;
+export const TELEGRAM_MIN_DISCOUNT_PERCENT = 45;
+export const TELEGRAM_MIN_DEAL_SCORE = 75;
+export const TELEGRAM_MAX_DAILY_POSTS = 12;
 
 const FALLBACK_IMAGE_PATTERNS = [
   "images.unsplash.com/photo-1523275335684-37898b6baf30",

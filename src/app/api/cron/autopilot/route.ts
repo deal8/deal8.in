@@ -3,6 +3,7 @@ import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount, slugify } from "@/lib/affiliate";
 import {
+  computeDealScore,
   detectCategoryFromText,
   detectStoreFromUrl,
   extractDealFromUrl,
@@ -402,11 +403,11 @@ async function runAutopilot(req: NextRequest) {
   let telegramPosted = 0;
   let telegramSkippedLowQuality = 0;
 
-  // Consider newly imported deals first, then any unposted high-quality active deals
+  // Rank all unposted deals by highest Deal Score first so ONLY the very best go to Telegram
   const candidates = [
     ...newlyImported,
     ...db.deals.filter((d) => !newlyImported.some((n) => n.id === d.id)),
-  ];
+  ].sort((a, b) => computeDealScore(b).score - computeDealScore(a).score);
 
   for (const deal of candidates) {
     if (telegramPosted >= allowedTgPosts) break;
