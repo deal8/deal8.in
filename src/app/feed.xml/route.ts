@@ -24,7 +24,8 @@ export function GET() {
   const itemsXml = activeDeals
     .map((d) => {
       const link = `${baseUrl}/deal/${d.slug}`;
-      const pubDate = new Date(d.updatedAt || d.createdAt).toUTCString();
+      const ts = Date.parse(d.updatedAt || d.createdAt);
+      const pubDate = (Number.isFinite(ts) ? new Date(ts) : new Date()).toUTCString();
       const desc = `${d.title} is available on ${d.primaryStore} for ${formatINR(d.dealPrice)} (${d.discountPercent}% OFF, MRP ${formatINR(d.originalPrice)}). ${d.description}`;
       return `    <item>
       <title>${escapeXml(`${d.title} — ${formatINR(d.dealPrice)} (${d.discountPercent}% Off)`)}</title>

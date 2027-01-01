@@ -49,12 +49,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const dealRoutes: MetadataRoute.Sitemap = db.deals
     .filter((d) => d.status !== "expired")
-    .map((d) => ({
-      url: `${baseUrl}/deal/${d.slug}`,
-      lastModified: new Date(d.updatedAt),
-      changeFrequency: "daily",
-      priority: 0.9,
-    }));
+    .map((d) => {
+      const ts = Date.parse(d.updatedAt || d.createdAt);
+      return {
+        url: `${baseUrl}/deal/${d.slug}`,
+        lastModified: Number.isFinite(ts) ? new Date(ts) : new Date(),
+        changeFrequency: "daily",
+        priority: 0.9,
+      };
+    });
 
   return [
     ...staticRoutes,
