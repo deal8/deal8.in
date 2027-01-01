@@ -38,6 +38,11 @@ export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     const now = Date.now();
+    if (authAttempts.size > 2000) {
+      for (const [k, rec] of authAttempts) {
+        if (rec.lockedUntil <= now) authAttempts.delete(k);
+      }
+    }
     const record = authAttempts.get(ip);
 
     if (record && record.lockedUntil > now) {

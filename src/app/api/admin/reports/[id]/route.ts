@@ -11,8 +11,16 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await req.json();
-  const action = body.action as "resolve" | "expire_deal";
+  let body: { action?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  const action = body?.action;
+  if (action !== "resolve" && action !== "expire_deal") {
+    return NextResponse.json({ error: "Invalid action." }, { status: 400 });
+  }
 
   const db = readDb();
   const report = db.reports.find((r) => r.id === id);
