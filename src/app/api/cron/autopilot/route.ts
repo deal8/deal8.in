@@ -17,6 +17,7 @@ import {
   countTelegramPostsLast24h,
   evaluateTelegramWorthiness,
   isRealProductImage,
+  isTelegramQuietHoursIST,
   publishDealToTelegram,
 } from "@/lib/telegram";
 import { isSafeHttpUrl } from "@/lib/validation";
@@ -460,10 +461,11 @@ async function runAutopilot(req: NextRequest) {
     db.lastAutopilotSource = activeSource;
   }
 
-  // 3) Telegram Anti-Spam + High-Demand-Only Gate
+  // 3) Telegram Anti-Spam + High-Demand-Only + Night Quiet Hours (11 PM - 8 AM IST)
+  const quietHours = isTelegramQuietHoursIST(now);
   const postedLast24h = countTelegramPostsLast24h(db.deals);
   const remainingDailyBudget = Math.max(0, TELEGRAM_MAX_DAILY_POSTS - postedLast24h);
-  const allowedTgPosts = Math.min(maxTgPosts, remainingDailyBudget);
+  const allowedTgPosts = quietHours ? 0 : Math.min(maxTgPosts, remainingDailyBudget);
 
   let telegramPosted = 0;
   let telegramSkippedLowQuality = 0;
@@ -547,6 +549,7 @@ async function runAutopilot(req: NextRequest) {
     skippedIncomplete,
     telegramPosted,
     telegramSkippedLowQuality,
+    telegramQuietHours: quietHours,
     telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
     removedCount,

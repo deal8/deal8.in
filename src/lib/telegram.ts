@@ -13,6 +13,24 @@ export const TELEGRAM_MIN_DEAL_SCORE = 78;
 export const TELEGRAM_MIN_PRICE_INR = 249;
 export const TELEGRAM_MIN_DEMAND_SCORE = 45;
 export const TELEGRAM_MAX_DAILY_POSTS = 12;
+export const TELEGRAM_QUIET_START_HOUR_IST = 23; // 11:00 PM IST
+export const TELEGRAM_QUIET_END_HOUR_IST = 8; // 8:00 AM IST
+
+/**
+ * Returns true during night quiet hours (11:00 PM – 8:00 AM IST)
+ * so scheduled autoposting never wakes subscribers up and causes channel mutes.
+ */
+export function isTelegramQuietHoursIST(now: Date = new Date()): boolean {
+  const istHour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "numeric",
+      hour12: false,
+    }).format(now)
+  );
+  const h = istHour === 24 ? 0 : istHour;
+  return h >= TELEGRAM_QUIET_START_HOUR_IST || h < TELEGRAM_QUIET_END_HOUR_IST;
+}
 
 const TELEGRAM_LOW_DEMAND_PATTERN =
   /\b(phone\s*covers?|back\s*covers?|mobile\s*cases?|flip\s*covers?|tempered\s*glass|screen\s*guards?|screen\s*protectors?|camera\s*lens\s*protectors?|cable\s*ties?|cable\s*protectors?|stickers?|keychains?|key\s*rings?|lanyards?|bookmarks?|brooch(?:es)?|safety\s*pins?|hair\s*clips?|bobby\s*pins?|scrunchies?|rubber\s*bands?|handkerchiefs?|napkins?|tissues?|cotton\s*buds|toothpicks?|ear\s*picks?|loofahs?|scrubbers?|sponges?|wipers?|brooms?|dustpans?|trash\s*bags?|garbage\s*bags?|clothespins?|adhesive\s*hooks?|wall\s*hooks?|fridge\s*magnets?|duct\s*tape|refills?|replacement\s*parts?|spare\s*parts?|zipper\s*bags?|pouches?|needles?|threads?)\b/i;
