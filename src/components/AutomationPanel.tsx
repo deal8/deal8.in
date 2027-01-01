@@ -55,7 +55,7 @@ export function AutomationPanel() {
 
   const [expireDays, setExpireDays] = useState(7);
   const [removeDays, setRemoveDays] = useState(14);
-  const [limit, setLimit] = useState(8);
+  const [limit, setLimit] = useState(12);
   const [tgLimit, setTgLimit] = useState(2);
 
   async function loadStatus() {

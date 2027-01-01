@@ -50,6 +50,13 @@ export async function POST(req: NextRequest) {
       ruesPrimeInstalls: Array.isArray(body.ruesPrimeInstalls)
         ? body.ruesPrimeInstalls
         : current.ruesPrimeInstalls,
+      automationLogs: Array.isArray(body.automationLogs)
+        ? body.automationLogs
+        : current.automationLogs,
+      cuelinksNextPage:
+        typeof body.cuelinksNextPage === "number" && body.cuelinksNextPage >= 1
+          ? body.cuelinksNextPage
+          : current.cuelinksNextPage,
     });
 
     return NextResponse.json({
