@@ -5,16 +5,16 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
-  Cpu,
   Dumbbell,
   Headphones,
-  Home,
+  Home as HomeIcon,
   LayoutGrid,
   Loader2,
   Shirt,
   SlidersHorizontal,
-  Sparkle,
+  Smartphone,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import { CategoryName, Collection, Deal, StoreName } from "@/lib/types";
@@ -45,12 +45,12 @@ const CATEGORY_ITEMS: {
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
   { key: "All", label: "All Deals", shortLabel: "All", Icon: LayoutGrid },
-  { key: "Tech & Gadgets", label: "Tech & Gadgets", shortLabel: "Tech", Icon: Cpu },
+  { key: "Tech & Gadgets", label: "Tech & Gadgets", shortLabel: "Tech", Icon: Smartphone },
   { key: "Audio", label: "Audio", shortLabel: "Audio", Icon: Headphones },
-  { key: "Fashion", label: "Fashion", shortLabel: "Style", Icon: Shirt },
-  { key: "Home & Kitchen", label: "Home & Kitchen", shortLabel: "Home", Icon: Home },
-  { key: "Beauty & Grooming", label: "Beauty", shortLabel: "Beauty", Icon: Sparkle },
-  { key: "Fitness", label: "Fitness", shortLabel: "Fit", Icon: Dumbbell },
+  { key: "Fashion", label: "Fashion", shortLabel: "Fashion", Icon: Shirt },
+  { key: "Home & Kitchen", label: "Home & Kitchen", shortLabel: "Home", Icon: HomeIcon },
+  { key: "Beauty & Grooming", label: "Beauty", shortLabel: "Beauty", Icon: Wand2 },
+  { key: "Fitness", label: "Fitness", shortLabel: "Fitness", Icon: Dumbbell },
 ];
 
 type BudgetFilter = "all" | "under499" | "under999" | "under1999" | "off50";
@@ -84,7 +84,15 @@ export function HomeClient({
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const [noticeBanner, setNoticeBanner] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const { savedIds } = useSavedDeals();
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 56);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const isFirstRender = useRef(true);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -194,59 +202,57 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      {/* Sticky Category Bar: Minimal Icons on Mobile (zero horizontal scroll!), Slim Text Nav on Desktop */}
+      {/* Sticky Morphing Category Bar: crisp minimal icons at top -> sleek text underline on scroll */}
       {!activeCollection && !storePageTitle && (
         <nav
           aria-label="Categories"
-          className="sticky top-[104px] md:top-[64px] z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+          className={`sticky top-[106px] md:top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-shadow duration-200 ${
+            isScrolled ? "shadow-[0_2px_10px_rgba(15,23,42,0.06)]" : ""
+          }`}
         >
-          {/* Mobile: All 7 fit cleanly in 1 row with crisp monochrome icons (no scrolling needed!) */}
-          <div className="md:hidden grid grid-cols-7 px-1">
-            {CATEGORY_ITEMS.map(({ key, shortLabel, Icon }) => {
+          <div className="max-w-7xl mx-auto px-1.5 sm:px-6 grid grid-cols-7 md:flex md:items-center md:justify-start md:gap-7">
+            {CATEGORY_ITEMS.map(({ key, label, shortLabel, Icon }) => {
               const active = selectedCategory === key;
               return (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setSelectedCategory(key)}
-                  className={`relative flex flex-col items-center justify-center gap-1 py-2.5 transition-colors cursor-pointer ${
-                    active ? "text-orange-600" : "text-slate-500 active:text-slate-900"
+                  className={`relative flex flex-col md:flex-row items-center justify-center md:gap-1.5 px-0.5 md:px-0 transition-all duration-200 cursor-pointer ${
+                    isScrolled ? "py-2.5 md:py-2.5" : "py-2 md:py-3"
+                  } ${
+                    active
+                      ? "text-orange-600"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.7} />
+                  {/* Clean monochrome thin-stroke icon (smoothly collapses when scrolled!) */}
                   <span
-                    className={`text-[10px] leading-none tracking-tight ${
+                    className={`overflow-hidden transition-all duration-200 flex items-center justify-center ${
+                      isScrolled
+                        ? "max-h-0 opacity-0 md:max-w-0"
+                        : "max-h-7 opacity-100 mb-0.5 md:mb-0"
+                    }`}
+                  >
+                    <Icon
+                      className={`w-[18px] h-[18px] md:w-4 md:h-4 ${
+                        active ? "text-orange-600" : "text-slate-500"
+                      }`}
+                      strokeWidth={active ? 2.2 : 1.75}
+                    />
+                  </span>
+
+                  <span
+                    className={`text-[10.5px] sm:text-xs md:text-[13px] whitespace-nowrap leading-tight ${
                       active ? "font-bold text-slate-900" : "font-medium"
                     }`}
                   >
-                    {shortLabel}
+                    <span className="md:hidden">{shortLabel}</span>
+                    <span className="hidden md:inline">{label}</span>
                   </span>
-                  {active && (
-                    <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-orange-600" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
 
-          {/* Desktop: Razor-clean single-line text nav with underline */}
-          <div className="hidden md:flex max-w-7xl mx-auto px-6 items-center gap-7">
-            {CATEGORY_ITEMS.map(({ key, label }) => {
-              const active = selectedCategory === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedCategory(key)}
-                  className={`relative py-3 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active
-                      ? "font-bold text-slate-900"
-                      : "font-medium text-slate-500 hover:text-slate-900"
-                  }`}
-                >
-                  {label}
                   {active && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-orange-600" />
+                    <span className="absolute inset-x-1.5 md:inset-x-0 bottom-0 h-[2.5px] rounded-full bg-orange-600" />
                   )}
                 </button>
               );
