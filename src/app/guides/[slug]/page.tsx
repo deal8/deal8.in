@@ -230,8 +230,10 @@ export default async function GuideDetailPage({
                     <img
                       src={deal.imageUrl}
                       alt={deal.title}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
-                      className="w-full sm:w-32 h-32 object-cover rounded-xl bg-slate-100 shrink-0"
+                      className="w-full sm:w-32 h-32 object-contain p-2 rounded-xl bg-white border border-slate-100 shrink-0"
                     />
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">

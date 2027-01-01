@@ -10,6 +10,8 @@ export function Footer() {
               <img
                 src="/logo.svg"
                 alt="deal8.in logo"
+                loading="lazy"
+                decoding="async"
                 className="w-8 h-8 rounded-lg"
               />
               <span className="text-lg font-extrabold tracking-tight text-white">
