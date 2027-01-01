@@ -502,30 +502,35 @@ export function HomeClient({
           )}
         </section>
 
-        {/* Collections White Shelf */}
+        {/* Collections White Shelf: clean 2-col grid on mobile, 4-col on desktop */}
         {!activeCollection && collections.length > 0 && (
-          <section className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-5 space-y-3">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-orange-500" />
-              Curated Collections
-            </h2>
-            <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3 pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+          <section className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-5 space-y-2.5 sm:space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm sm:text-lg font-extrabold text-slate-900 flex items-center gap-1.5 sm:gap-2">
+                <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
+                Curated Collections
+              </h2>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {collections.length} lists
+              </span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
               {collections.map((col) => (
                 <Link
                   key={col.id}
                   href={`/collections/${col.slug}`}
-                  className={`snap-start group rounded-xl p-4 bg-gradient-to-br ${col.accentColor} text-white hover:shadow-md active:scale-[0.98] transition-all flex flex-col justify-between min-h-[96px] min-w-[225px] sm:min-w-0 shrink-0 sm:shrink`}
+                  className={`group min-w-0 rounded-xl p-3 sm:p-4 bg-gradient-to-br ${col.accentColor} text-white hover:shadow-md active:scale-[0.98] transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[104px]`}
                 >
-                  <div>
-                    <h3 className="font-bold text-sm leading-snug">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-[13px] sm:text-sm leading-snug line-clamp-2">
                       {col.title}
                     </h3>
-                    <p className="text-xs text-white/85 line-clamp-1 mt-0.5">
+                    <p className="text-[11px] sm:text-xs text-white/85 line-clamp-1 mt-0.5">
                       {col.subtitle}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold mt-2.5 group-hover:translate-x-0.5 transition-transform">
-                    Explore <ArrowRight className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold mt-2 text-white/95 group-hover:translate-x-0.5 transition-transform">
+                    Explore <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </span>
                 </Link>
               ))}
