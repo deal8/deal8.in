@@ -19,7 +19,7 @@ export default function HomePage() {
     "@type": "Organization",
     name: "deal8.in",
     url: "https://deal8.in",
-    logo: "https://deal8.in/logo.svg",
+    logo: "https://deal8.in/icon-512.png",
     email: db.settings.contactEmail,
     address: {
       "@type": "PostalAddress",
