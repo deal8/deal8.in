@@ -33,8 +33,8 @@ import { AutomationRunLog, Deal } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const OFFER_SCAN_TIME_BUDGET_MS = 18000;
-const OFFER_BATCH_SIZE = 4;
+const OFFER_SCAN_TIME_BUDGET_MS = 20000;
+const OFFER_BATCH_SIZE = 8;
 
 interface CuelinksOffer {
   id?: string | number;
@@ -145,35 +145,48 @@ async function runAutopilot(req: NextRequest) {
       const collectedOffers: CuelinksOffer[] = [];
       let reachedEnd = false;
 
-      // Scan multiple rotating pages (zero repeated re-scanning of page 1)
-      for (let i = 0; i < pagesToScan; i++) {
-        const pageNum = startPage + i;
-        const res = await fetch(
-          `https://www.cuelinks.com/api/v2/offers.json?per_page=50&page=${pageNum}`,
-          {
-            headers: {
-              Authorization: `Token token="${apiKey}"`,
-              "Content-Type": "application/json",
-            },
-            signal: AbortSignal.timeout(8000),
+      // Scan 3 rotating pages IN PARALLEL (saves ~2s so more products get checked per run!)
+      const pageNums = Array.from({ length: pagesToScan }, (_, i) => startPage + i);
+      const pageResults = await Promise.all(
+        pageNums.map(async (pageNum) => {
+          try {
+            const res = await fetch(
+              `https://www.cuelinks.com/api/v2/offers.json?per_page=50&page=${pageNum}`,
+              {
+                headers: {
+                  Authorization: `Token token="${apiKey}"`,
+                  "Content-Type": "application/json",
+                },
+                signal: AbortSignal.timeout(7000),
+              }
+            );
+            if (!res.ok) return { ok: false as const, status: res.status, offers: [] as CuelinksOffer[] };
+            const json = await res.json();
+            const pageOffers: CuelinksOffer[] = json?.offers || json?.data || [];
+            return {
+              ok: true as const,
+              status: res.status,
+              offers: Array.isArray(pageOffers) ? pageOffers : [],
+            };
+          } catch {
+            return { ok: false as const, status: 0, offers: [] as CuelinksOffer[] };
           }
-        );
+        })
+      );
 
-        if (!res.ok) {
-          if (i === 0) cuelinksStatus = `error_http_${res.status}`;
+      for (let i = 0; i < pageResults.length; i++) {
+        const pr = pageResults[i];
+        if (!pr.ok) {
+          if (i === 0) cuelinksStatus = pr.status ? `error_http_${pr.status}` : "error_network";
           break;
         }
-
-        const json = await res.json();
-        const pageOffers: CuelinksOffer[] = json?.offers || json?.data || [];
         pagesScanned++;
-
-        if (!Array.isArray(pageOffers) || pageOffers.length === 0) {
+        if (pr.offers.length === 0) {
           reachedEnd = true;
           break;
         }
-        collectedOffers.push(...pageOffers);
-        if (pageOffers.length < 50) {
+        collectedOffers.push(...pr.offers);
+        if (pr.offers.length < 50) {
           reachedEnd = true;
           break;
         }
