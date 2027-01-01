@@ -109,6 +109,7 @@ export function HomeClient({
   const { savedIds } = useSavedDeals();
 
   const isFirstRender = useRef(true);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (
@@ -176,6 +177,24 @@ export function HomeClient({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, selectedStore, selectedCategory, budgetFilter, sortBy]);
+
+  useEffect(() => {
+    if (!hasMore || loadingMore || loadingFeed || savedOnly) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          fetchDealsPage(page + 1, true);
+        }
+      },
+      { rootMargin: "320px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMore, loadingMore, loadingFeed, savedOnly, page]);
 
   const activeCollection = collections.find(
     (c) => c.slug === initialCollectionSlug
@@ -344,62 +363,81 @@ export function HomeClient({
           </>
         )}
 
-        {/* Flipkart-Style Visual Category Strip */}
+        {/* Flipkart-Style Visual Category Boxes */}
         {!activeCollection && (
-          <section className="bg-white rounded-2xl border border-slate-200/90 px-2.5 sm:px-4 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory sm:justify-around">
-              {CATEGORY_ITEMS.map(({ key, label, Icon, tone }) => {
-                const active = selectedCategory === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSelectedCategory(key)}
-                    className={`snap-start flex flex-col items-center gap-1.5 min-w-[66px] sm:min-w-[84px] py-1.5 px-2 rounded-xl transition-all duration-200 active:scale-95 shrink-0 ${
-                      active
-                        ? "bg-orange-50 ring-1 ring-orange-300 shadow-xs"
-                        : "hover:bg-slate-50 hover:-translate-y-0.5"
+          <section className="grid grid-flow-col auto-cols-[minmax(82px,1fr)] sm:grid-flow-row sm:grid-cols-7 gap-2 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1">
+            {CATEGORY_ITEMS.map(({ key, label, Icon, tone }) => {
+              const active = selectedCategory === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedCategory(key)}
+                  className={`snap-start flex flex-col items-center justify-center gap-2 py-3 px-2 rounded-2xl border transition-all duration-200 active:scale-95 ${
+                    active
+                      ? "bg-orange-50 border-orange-400 shadow-sm shadow-orange-500/15"
+                      : "bg-white border-slate-200/90 hover:border-orange-200 hover:shadow-sm hover:-translate-y-0.5"
+                  }`}
+                >
+                  <div
+                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center transition ${
+                      active ? "bg-orange-500 text-white shadow-xs" : tone
                     }`}
                   >
-                    <div
-                      className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center transition ${
-                        active ? "bg-orange-500 text-white shadow-xs" : tone
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span
-                      className={`text-[11px] sm:text-xs font-bold whitespace-nowrap ${
-                        active ? "text-orange-700" : "text-slate-700"
-                      }`}
-                    >
-                      {label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span
+                    className={`text-[11px] sm:text-xs font-bold whitespace-nowrap leading-none ${
+                      active ? "text-orange-700" : "text-slate-800"
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
           </section>
         )}
 
-        {/* Filter Bar */}
-        <section className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {STORES.map((store) => (
+        {/* Clean Single-Row Budget & Sort Bar */}
+        <section className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:px-4 sm:py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  ["all", "Any Budget"],
+                  ["under499", "Under ₹499"],
+                  ["under999", "Under ₹999"],
+                  ["under1999", "Under ₹1,999"],
+                  ["off50", "50%+ Off"],
+                ] as [BudgetFilter, string][]
+              ).map(([key, label]) => (
                 <button
-                  key={store}
+                  key={key}
                   type="button"
-                  onClick={() => setSelectedStore(store)}
+                  onClick={() => setBudgetFilter(key)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${
-                    selectedStore === store
-                      ? "bg-slate-900 text-white shadow-xs"
+                    budgetFilter === key
+                      ? "bg-orange-500 text-white shadow-xs"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
-                  {store}
+                  {label}
                 </button>
               ))}
+
+              <button
+                type="button"
+                onClick={() => setSavedOnly((v) => !v)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${
+                  savedOnly
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? "fill-current" : ""}`} />
+                Saved ({savedIds.length})
+              </button>
             </div>
 
             <div className="flex items-center gap-2 sm:ml-auto shrink-0">
@@ -418,78 +456,8 @@ export function HomeClient({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 pt-2.5 border-t border-slate-100 overflow-x-auto no-scrollbar">
-            <select
-              value={selectedCategory}
-              onChange={(e) =>
-                setSelectedCategory(e.target.value as "All" | CategoryName)
-              }
-              className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 shrink-0 outline-none focus:border-orange-400"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat === "All" ? "All Categories" : cat}
-                </option>
-              ))}
-            </select>
-
-            {(
-              [
-                ["all", "Any Budget"],
-                ["under499", "Under ₹499"],
-                ["under999", "Under ₹999"],
-                ["under1999", "Under ₹1,999"],
-                ["off50", "50%+ Off"],
-              ] as [BudgetFilter, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setBudgetFilter(key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition shrink-0 ${
-                  budgetFilter === key
-                    ? "bg-orange-100 text-orange-800 border border-orange-300"
-                    : "bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => setSavedOnly((v) => !v)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${
-                savedOnly
-                  ? "bg-orange-500 text-white"
-                  : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? "fill-current" : ""}`} />
-              Saved ({savedIds.length})
-            </button>
-
-            {(searchQuery ||
-              savedOnly ||
-              selectedStore !== initialStoreFilter ||
-              selectedCategory !== "All" ||
-              budgetFilter !== "all") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSavedOnly(false);
-                  resetFilters();
-                }}
-                className="text-xs font-semibold text-rose-600 hover:underline whitespace-nowrap ml-auto shrink-0 pl-2"
-              >
-                Clear All
-              </button>
-            )}
-          </div>
-
           {/* Active Filter Chips */}
-          {(selectedStore !== initialStoreFilter ||
-            selectedCategory !== "All" ||
+          {(selectedCategory !== "All" ||
             budgetFilter !== "all" ||
             savedOnly ||
             searchQuery) && (
@@ -497,15 +465,6 @@ export function HomeClient({
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
                 Active:
               </span>
-              {selectedStore !== initialStoreFilter && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedStore(initialStoreFilter)}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold"
-                >
-                  {selectedStore} <X className="w-3 h-3" />
-                </button>
-              )}
               {selectedCategory !== "All" && (
                 <button
                   type="button"
@@ -542,6 +501,16 @@ export function HomeClient({
                   &ldquo;{searchQuery}&rdquo; <X className="w-3 h-3" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedOnly(false);
+                  resetFilters();
+                }}
+                className="text-xs font-semibold text-rose-600 hover:underline ml-auto"
+              >
+                Clear All
+              </button>
             </div>
           )}
         </section>
@@ -600,23 +569,18 @@ export function HomeClient({
                 ))}
               </div>
 
-              {hasMore && (
-                <div className="mt-8 text-center">
-                  <button
-                    type="button"
-                    disabled={loadingMore}
-                    onClick={() => fetchDealsPage(page + 1, true)}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold transition shadow-xs"
-                  >
-                    {loadingMore ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" /> Loading
-                        more...
-                      </>
-                    ) : (
-                      `Load More Deals (${total - deals.length} remaining)`
-                    )}
-                  </button>
+              {/* Automatic Infinite Scroll Loader (Amazon/Flipkart Style) */}
+              {hasMore && !savedOnly && (
+                <div
+                  ref={loadMoreRef}
+                  className="mt-8 py-4 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500"
+                >
+                  <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
+                  <span>
+                    {loadingMore
+                      ? "Loading more verified deals..."
+                      : "Scroll for more deals"}
+                  </span>
                 </div>
               )}
             </>
