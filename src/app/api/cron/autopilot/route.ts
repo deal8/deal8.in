@@ -13,6 +13,7 @@ import {
 } from "@/lib/intelligence";
 import {
   TELEGRAM_MAX_DAILY_POSTS,
+  computeTelegramDemandScore,
   countTelegramPostsLast24h,
   evaluateTelegramWorthiness,
   isRealProductImage,
@@ -114,10 +115,53 @@ async function runAutopilot(req: NextRequest) {
   let nextPage = startPage;
 
   const rssFeeds = getConfiguredRssFeeds();
-  const cuelinksLimit =
-    rssFeeds.length > 0 ? Math.ceil(maxImport / 2) : maxImport;
+  const sourceParam = (req.nextUrl.searchParams.get("source") || "auto").toLowerCase();
+  let runCuelinks = true;
+  let runRss = rssFeeds.length > 0;
+  let activeSource: "cuelinks" | "rss" | "both" = "both";
 
-  if (apiKey && cuelinksLimit > 0) {
+  if (sourceParam === "cuelinks") {
+    runCuelinks = true;
+    runRss = false;
+    activeSource = "cuelinks";
+  } else if (sourceParam === "rss") {
+    runCuelinks = false;
+    runRss = rssFeeds.length > 0;
+    activeSource = "rss";
+  } else if (sourceParam === "both") {
+    runCuelinks = true;
+    runRss = rssFeeds.length > 0;
+    activeSource = "both";
+  } else if (rssFeeds.length > 0 && apiKey) {
+    // Default "auto" mode: cleanly alternate Cuelinks <-> RSS on each hourly cron run
+    const last = db.lastAutopilotSource || "rss";
+    if (last === "cuelinks") {
+      runCuelinks = false;
+      runRss = true;
+      activeSource = "rss";
+    } else {
+      runCuelinks = true;
+      runRss = false;
+      activeSource = "cuelinks";
+    }
+  } else if (rssFeeds.length > 0 && !apiKey) {
+    runCuelinks = false;
+    runRss = true;
+    activeSource = "rss";
+  } else {
+    runCuelinks = true;
+    runRss = false;
+    activeSource = "cuelinks";
+  }
+
+  const cuelinksLimit =
+    runCuelinks && runRss ? Math.ceil(maxImport / 2) : runCuelinks ? maxImport : 0;
+
+  if (!runCuelinks) {
+    cuelinksStatus = apiKey ? "skipped_alternating" : "skipped_no_api_key";
+  }
+
+  if (runCuelinks && apiKey && cuelinksLimit > 0) {
     try {
       const collectedOffers: CuelinksOffer[] = [];
       let reachedEnd = false;
@@ -301,8 +345,12 @@ async function runAutopilot(req: NextRequest) {
 
   // 2b) Optional Public Deal RSS Feeds (Amazon / Flipkart / Myntra / Ajio / Nykaa)
   // Strips third-party affiliate tags so deal8.in attaches the owner's own tag on /go/[slug]
-  let rssStatus: string = rssFeeds.length > 0 ? "ok" : "disabled";
-  if (rssFeeds.length > 0 && newlyImported.length < maxImport) {
+  let rssStatus: string = !runRss
+    ? rssFeeds.length > 0
+      ? "skipped_alternating"
+      : "disabled"
+    : "ok";
+  if (runRss && rssFeeds.length > 0 && newlyImported.length < maxImport) {
     try {
       const rssCandidates = await fetchRssCandidates(rssFeeds, 10);
       const existingNorm = new Set(
@@ -406,10 +454,13 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
-  // Persist rotating page cursor so next run scans NEW pages
+  // Persist rotating page cursor & last source so hourly cron alternates cleanly
   db.cuelinksNextPage = nextPage;
+  if (activeSource === "cuelinks" || activeSource === "rss") {
+    db.lastAutopilotSource = activeSource;
+  }
 
-  // 3) Telegram Anti-Spam + High-Quality-Only Gate
+  // 3) Telegram Anti-Spam + High-Demand-Only Gate
   const postedLast24h = countTelegramPostsLast24h(db.deals);
   const remainingDailyBudget = Math.max(0, TELEGRAM_MAX_DAILY_POSTS - postedLast24h);
   const allowedTgPosts = Math.min(maxTgPosts, remainingDailyBudget);
@@ -417,11 +468,16 @@ async function runAutopilot(req: NextRequest) {
   let telegramPosted = 0;
   let telegramSkippedLowQuality = 0;
 
-  // Rank all unposted deals by highest Deal Score first so ONLY the very best go to Telegram
+  // Rank all unposted deals by HIGH DEMAND + Deal Score so hyped branded deals always win!
   const candidates = [
     ...newlyImported,
     ...db.deals.filter((d) => !newlyImported.some((n) => n.id === d.id)),
-  ].sort((a, b) => computeDealScore(b).score - computeDealScore(a).score);
+  ].sort(
+    (a, b) =>
+      computeTelegramDemandScore(b) +
+      computeDealScore(b).score -
+      (computeTelegramDemandScore(a) + computeDealScore(a).score)
+  );
 
   for (const deal of candidates) {
     if (telegramPosted >= allowedTgPosts) break;
@@ -481,6 +537,9 @@ async function runAutopilot(req: NextRequest) {
     timestamp: nowIso,
     cuelinksStatus,
     rssStatus,
+    activeSource,
+    nextAutopilotSource:
+      activeSource === "cuelinks" ? "rss" : activeSource === "rss" ? "cuelinks" : "auto",
     pagesScanned,
     scannedFromPage: startPage,
     nextPage,

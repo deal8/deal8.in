@@ -86,6 +86,8 @@ export function readDb(): DatabaseSchema {
         typeof parsed.cuelinksNextPage === "number" && parsed.cuelinksNextPage >= 1
           ? Math.floor(parsed.cuelinksNextPage)
           : 1,
+      lastAutopilotSource:
+        parsed.lastAutopilotSource === "rss" ? "rss" : "cuelinks",
     };
     globalForDb.__deal8DbCache = normalized;
     globalForDb.__deal8DbMtimeMs = currentMtime;

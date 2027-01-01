@@ -163,4 +163,5 @@ export interface DatabaseSchema {
   ruesPrimeInstalls?: RuesPrimeInstall[];
   automationLogs?: AutomationRunLog[];
   cuelinksNextPage?: number;
+  lastAutopilotSource?: "cuelinks" | "rss";
 }

@@ -59,6 +59,10 @@ export async function POST(req: NextRequest) {
         body.cuelinksNextPage >= 1
           ? Math.floor(body.cuelinksNextPage)
           : current.cuelinksNextPage,
+      lastAutopilotSource:
+        body.lastAutopilotSource === "rss" || body.lastAutopilotSource === "cuelinks"
+          ? body.lastAutopilotSource
+          : current.lastAutopilotSource,
     });
 
     return NextResponse.json({

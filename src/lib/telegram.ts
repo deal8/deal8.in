@@ -10,8 +10,56 @@ export interface TelegramPublishResult {
 
 export const TELEGRAM_MIN_DISCOUNT_PERCENT = 50;
 export const TELEGRAM_MIN_DEAL_SCORE = 78;
-export const TELEGRAM_MIN_PRICE_INR = 149;
+export const TELEGRAM_MIN_PRICE_INR = 249;
+export const TELEGRAM_MIN_DEMAND_SCORE = 45;
 export const TELEGRAM_MAX_DAILY_POSTS = 12;
+
+const TELEGRAM_LOW_DEMAND_PATTERN =
+  /\b(phone\s*covers?|back\s*covers?|mobile\s*cases?|flip\s*covers?|tempered\s*glass|screen\s*guards?|screen\s*protectors?|camera\s*lens\s*protectors?|cable\s*ties?|cable\s*protectors?|stickers?|keychains?|key\s*rings?|lanyards?|bookmarks?|brooch(?:es)?|safety\s*pins?|hair\s*clips?|bobby\s*pins?|scrunchies?|rubber\s*bands?|handkerchiefs?|napkins?|tissues?|cotton\s*buds|toothpicks?|ear\s*picks?|loofahs?|scrubbers?|sponges?|wipers?|brooms?|dustpans?|trash\s*bags?|garbage\s*bags?|clothespins?|adhesive\s*hooks?|wall\s*hooks?|fridge\s*magnets?|duct\s*tape|refills?|replacement\s*parts?|spare\s*parts?|zipper\s*bags?|pouches?|needles?|threads?)\b/i;
+
+const HIGH_DEMAND_BRAND_PATTERN =
+  /\b(apple|iphone|macbook|ipad|samsung|oneplus|sony|jbl|bose|marshall|sennheiser|boat|boAt|noise|boult|realme|redmi|xiaomi|poco|iqoo|motorola|nothing|anker|ugreen|portronics|ambrane|logitech|razer|hyperx|hp|dell|lenovo|asus|acer|sandisk|kingston|crucial|nike|adidas|puma|reebok|asics|new\s*balance|skechers|campus|red\s*tape|woodland|bata|crocs|levi'?s|zara|uniqlo|h&m|allen\s*solly|van\s*heusen|peter\s*england|us\s*polo|rare\s*rabbit|snitch|bewakoof|souled\s*store|damensch|jockey|titan|fastrack|casio|g-?shock|fossil|timex|minimalist|cetaphil|derma\s*co|dot\s*&?\s*key|plum|nivea|neutrogena|loreal|maybelline|lakme|philips|bella\s*vita|beardo|ustraa|muscleblaze|optimum\s*nutrition|myprotein|boldfit|milton|prestige|hawkins|agaro|bajaj|havells|atomberg|wakefit|mokobara|american\s*tourister|skybags)\b/i;
+
+const HIGH_DEMAND_PRODUCT_PATTERN =
+  /\b(earbud|earbuds|tws|airpods|headphone|headphones|speaker|soundbar|neckband|smart\s*watch|smartwatch|power\s*bank|powerbank|gan\s*charger|fast\s*charger|keyboard|mouse|monitor|laptop|tablet|smartphone|5g\s*phone|ssd|router|camera|projector|trimmer|shaver|perfume|edp|eau\s*de\s*parfum|sneaker|sneakers|running\s*shoe|shoes|jacket|hoodie|sweatshirt|jeans|shirt|t-?shirt|kurta|analog\s*watch|watch|backpack|trolley|luggage|air\s*fryer|electric\s*kettle|mixer\s*grinder|whey|protein|creatine|dumbbell|sunscreen|serum|moisturizer|face\s*wash)\b/i;
+
+/**
+ * Scores how high-demand & click-worthy a product is for Indian Telegram deal channels.
+ * Higher = better known brand/store + sought-after product type + real savings.
+ */
+export function computeTelegramDemandScore(deal: Deal): number {
+  const hay = `${deal.title} ${deal.primaryUrl}`.toLowerCase();
+  let score = 0;
+
+  // Major Indian marketplaces convert far better than random unknown D2C stores
+  if (
+    deal.primaryStore === "Amazon" ||
+    deal.primaryStore === "Flipkart" ||
+    deal.primaryStore === "Myntra" ||
+    deal.primaryStore === "Ajio" ||
+    deal.primaryStore === "Nykaa"
+  ) {
+    score += 25;
+  } else {
+    score += 5;
+  }
+
+  if (HIGH_DEMAND_BRAND_PATTERN.test(hay)) score += 25;
+  if (HIGH_DEMAND_PRODUCT_PATTERN.test(hay)) score += 20;
+
+  if (deal.discountPercent >= 60) score += 20;
+  else if (deal.discountPercent >= 50) score += 15;
+  else if (deal.discountPercent >= 40) score += 10;
+
+  const savings = Math.max(0, deal.originalPrice - deal.dealPrice);
+  if (savings >= 1000) score += 12;
+  else if (savings >= 500) score += 8;
+
+  if (deal.dealPrice >= 399 && deal.dealPrice <= 4999) score += 8;
+  else if (deal.dealPrice < TELEGRAM_MIN_PRICE_INR) score -= 20;
+
+  return Math.max(0, Math.min(100, score));
+}
 
 const FALLBACK_IMAGE_PATTERNS = [
   "images.unsplash.com/photo-1523275335684-37898b6baf30",
@@ -38,12 +86,13 @@ export function isRealProductImage(url: string | undefined): boolean {
 
 export interface TelegramQualityCheck {
   worthy: boolean;
+  demandScore?: number;
   reason?: string;
 }
 
 /**
- * Ensures ONLY high-quality, non-duplicate, real deals get posted to Telegram.
- * Lower-discount or incomplete deals can still live on the website without spamming Telegram.
+ * Ensures ONLY high-demand, trusted, big-discount, non-duplicate deals get posted to Telegram.
+ * Low-demand filler items can still live on the website without wasting the 12/day Telegram slots.
  */
 export function evaluateTelegramWorthiness(
   deal: Deal,
@@ -55,25 +104,49 @@ export function evaluateTelegramWorthiness(
   if (!opts?.allowAlreadyPosted && deal.telegramPostedAt) {
     return { worthy: false, reason: "Already posted to Telegram." };
   }
-  if (!deal.dealPrice || deal.dealPrice < TELEGRAM_MIN_PRICE_INR || deal.originalPrice <= deal.dealPrice) {
-    return { worthy: false, reason: `Missing real discount or price below ₹${TELEGRAM_MIN_PRICE_INR}.` };
+  if (
+    !deal.dealPrice ||
+    deal.dealPrice < TELEGRAM_MIN_PRICE_INR ||
+    deal.originalPrice <= deal.dealPrice
+  ) {
+    return {
+      worthy: false,
+      reason: `Missing real discount or price below ₹${TELEGRAM_MIN_PRICE_INR}.`,
+    };
   }
   if (!isRealProductImage(deal.imageUrl)) {
     return { worthy: false, reason: "Missing real product image." };
   }
-
-  const score = computeDealScore(deal).score;
-  const highDiscount = deal.discountPercent >= TELEGRAM_MIN_DISCOUNT_PERCENT;
-  const highScore = score >= TELEGRAM_MIN_DEAL_SCORE;
-
-  if (!highDiscount && !highScore) {
+  if (TELEGRAM_LOW_DEMAND_PATTERN.test(deal.title)) {
     return {
       worthy: false,
-      reason: `Below Telegram bar (${deal.discountPercent}% off, score ${score}/100). Need ≥${TELEGRAM_MIN_DISCOUNT_PERCENT}% off or score ≥${TELEGRAM_MIN_DEAL_SCORE}.`,
+      reason: "Skipped low-demand accessory/filler item for Telegram.",
     };
   }
 
-  return { worthy: true };
+  const dealScore = computeDealScore(deal).score;
+  const demandScore = computeTelegramDemandScore(deal);
+  const highDiscount = deal.discountPercent >= TELEGRAM_MIN_DISCOUNT_PERCENT;
+  const highScore = dealScore >= TELEGRAM_MIN_DEAL_SCORE;
+  const strongBrandedDrop = deal.discountPercent >= 35 && demandScore >= 60;
+
+  if (!highDiscount && !highScore && !strongBrandedDrop) {
+    return {
+      worthy: false,
+      demandScore,
+      reason: `Below Telegram bar (${deal.discountPercent}% off, score ${dealScore}/100, demand ${demandScore}/100).`,
+    };
+  }
+
+  if (demandScore < TELEGRAM_MIN_DEMAND_SCORE) {
+    return {
+      worthy: false,
+      demandScore,
+      reason: `Low demand score (${demandScore}/100 < ${TELEGRAM_MIN_DEMAND_SCORE}) — saved to website only.`,
+    };
+  }
+
+  return { worthy: true, demandScore };
 }
 
 export function countTelegramPostsLast24h(deals: Deal[]): number {
