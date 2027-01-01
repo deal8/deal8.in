@@ -162,4 +162,5 @@ export interface DatabaseSchema {
   ruesPrime?: RuesPrimeConfig;
   ruesPrimeInstalls?: RuesPrimeInstall[];
   automationLogs?: AutomationRunLog[];
+  cuelinksNextPage?: number;
 }

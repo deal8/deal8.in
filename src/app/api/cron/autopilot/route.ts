@@ -55,8 +55,12 @@ async function runAutopilot(req: NextRequest) {
     Math.max(expireDays, Number(req.nextUrl.searchParams.get("removeDays") || 14))
   );
   const maxImport = Math.min(
-    15,
-    Math.max(0, Number(req.nextUrl.searchParams.get("limit") || 8))
+    20,
+    Math.max(0, Number(req.nextUrl.searchParams.get("limit") || 12))
+  );
+  const pagesToScan = Math.min(
+    5,
+    Math.max(1, Number(req.nextUrl.searchParams.get("pages") || 3))
   );
   const maxTgPosts = Math.min(
     5,
@@ -94,27 +98,60 @@ async function runAutopilot(req: NextRequest) {
   const newlyImported: Deal[] = [];
   let skippedIncomplete = 0;
   let cuelinksStatus: string = apiKey ? "ok" : "skipped_no_api_key";
+  const startPage = Math.max(1, Number(db.cuelinksNextPage || 1));
+  let pagesScanned = 0;
+  let nextPage = startPage;
 
   if (apiKey && maxImport > 0) {
     try {
-      const res = await fetch(
-        `https://www.cuelinks.com/api/v2/offers.json?per_page=50`,
-        {
-          headers: {
-            Authorization: `Token token="${apiKey}"`,
-            "Content-Type": "application/json",
-          },
-          signal: AbortSignal.timeout(8000),
+      const collectedOffers: CuelinksOffer[] = [];
+      let reachedEnd = false;
+
+      // Scan multiple rotating pages (zero repeated re-scanning of page 1)
+      for (let i = 0; i < pagesToScan; i++) {
+        const pageNum = startPage + i;
+        const res = await fetch(
+          `https://www.cuelinks.com/api/v2/offers.json?per_page=50&page=${pageNum}`,
+          {
+            headers: {
+              Authorization: `Token token="${apiKey}"`,
+              "Content-Type": "application/json",
+            },
+            signal: AbortSignal.timeout(8000),
+          }
+        );
+
+        if (!res.ok) {
+          if (i === 0) cuelinksStatus = `error_http_${res.status}`;
+          break;
         }
-      );
 
-      if (!res.ok) {
-        cuelinksStatus = `error_http_${res.status}`;
-      } else {
         const json = await res.json();
-        const offers: CuelinksOffer[] = json?.offers || json?.data || [];
+        const pageOffers: CuelinksOffer[] = json?.offers || json?.data || [];
+        pagesScanned++;
 
-        for (const offer of offers) {
+        if (!Array.isArray(pageOffers) || pageOffers.length === 0) {
+          reachedEnd = true;
+          break;
+        }
+        collectedOffers.push(...pageOffers);
+        if (pageOffers.length < 50) {
+          reachedEnd = true;
+          break;
+        }
+      }
+
+      nextPage = reachedEnd ? 1 : startPage + pagesScanned;
+
+      // Prioritize major Indian stores (Amazon, Flipkart, Myntra, Ajio, Nykaa) before D2C
+      const majorPriority = (o: CuelinksOffer) => {
+        const st = detectStoreFromUrl(String(o.url || o.affiliate_url || ""));
+        return st === "D2C" ? 1 : 0;
+      };
+      collectedOffers.sort((a, b) => majorPriority(a) - majorPriority(b));
+
+      if (cuelinksStatus === "ok") {
+        for (const offer of collectedOffers) {
           if (newlyImported.length >= maxImport) break;
           const rawTitle = String(offer.title || "").trim();
           const targetUrl = String(offer.affiliate_url || offer.url || "").trim();
@@ -218,6 +255,9 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
+  // Persist rotating page cursor so next run scans NEW pages
+  db.cuelinksNextPage = nextPage;
+
   // 3) Telegram Anti-Spam + High-Quality-Only Gate
   const postedLast24h = countTelegramPostsLast24h(db.deals);
   const remainingDailyBudget = Math.max(0, TELEGRAM_MAX_DAILY_POSTS - postedLast24h);
@@ -275,6 +315,9 @@ async function runAutopilot(req: NextRequest) {
     ok: true,
     timestamp: nowIso,
     cuelinksStatus,
+    pagesScanned,
+    scannedFromPage: startPage,
+    nextPage,
     importedCount: newlyImported.length,
     skippedIncomplete,
     telegramPosted,

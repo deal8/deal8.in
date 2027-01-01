@@ -70,6 +70,10 @@ export function readDb(): DatabaseSchema {
       automationLogs: Array.isArray(parsed.automationLogs)
         ? parsed.automationLogs
         : [],
+      cuelinksNextPage:
+        typeof parsed.cuelinksNextPage === "number" && parsed.cuelinksNextPage >= 1
+          ? Math.floor(parsed.cuelinksNextPage)
+          : 1,
     };
     globalForDb.__deal8DbCache = normalized;
     return normalized;
@@ -79,6 +83,7 @@ export function readDb(): DatabaseSchema {
       ruesPrime: { ...DEFAULT_RUES_PRIME_CONFIG },
       ruesPrimeInstalls: [],
       automationLogs: [],
+      cuelinksNextPage: 1,
     };
   }
 }
