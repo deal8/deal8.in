@@ -4,9 +4,17 @@ const ALREADY_MONETIZED_HOSTS = [
   "linksredirect.com",
   "ekaro.in",
   "earnkaro.com",
+  "earnkaro.in",
+  "topdeal.app.link",
   "fkrt.it",
+  "fkrt.co",
+  "fktr.in",
+  "myntr.it",
+  "ajiio.in",
   "amzn.to",
   "bitli.in",
+  "extp.in",
+  "clnk.in",
   "admitad.com",
 ];
 

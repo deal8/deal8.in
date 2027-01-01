@@ -330,9 +330,15 @@ function extractShopifyProductJsonUrl(rawUrl: string): string | null {
 export function detectStoreFromUrl(rawUrl: string): StoreName {
   const lower = rawUrl.toLowerCase();
   if (lower.includes("amazon.") || lower.includes("amzn.")) return "Amazon";
-  if (lower.includes("flipkart.") || lower.includes("fkrt.")) return "Flipkart";
-  if (lower.includes("myntra.")) return "Myntra";
-  if (lower.includes("ajio.")) return "Ajio";
+  if (
+    lower.includes("flipkart.") ||
+    lower.includes("fkrt.") ||
+    lower.includes("fktr.")
+  ) {
+    return "Flipkart";
+  }
+  if (lower.includes("myntra.") || lower.includes("myntr.")) return "Myntra";
+  if (lower.includes("ajio.") || lower.includes("ajiio.")) return "Ajio";
   if (lower.includes("nykaa.")) return "Nykaa";
   return "D2C";
 }

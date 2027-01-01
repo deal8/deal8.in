@@ -1,8 +1,17 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
-import { calculateDiscount, formatINR, slugify } from "@/lib/affiliate";
-import { extractDealFromUrl, normalizeProductUrl } from "@/lib/intelligence";
+import {
+  calculateDiscount,
+  formatINR,
+  slugify,
+} from "@/lib/affiliate";
+import {
+  detectCategoryFromText,
+  detectStoreFromUrl,
+  extractDealFromUrl,
+  normalizeProductUrl,
+} from "@/lib/intelligence";
 import {
   escapeHtml,
   evaluateTelegramWorthiness,
@@ -84,24 +93,58 @@ export async function POST(req: NextRequest) {
     }
 
     const draft = await extractDealFromUrl(url);
+
+    // Optional Quick-Add fallback when a store blocks scraping (e.g., Amazon/Flipkart/EarnKaro shortlink)
+    // Supports formats like:
+    //   https://fktr.in/abc 799 1999 boAt Airdopes 141
+    //   https://amzn.to/abc ₹999 MRP ₹2,999 Product Title
+    const remainder = text.replace(url, " ").replace(/\s+/g, " ").trim();
+    const numMatches = [...remainder.matchAll(/(?:₹|rs\.?\s*)?([\d,]{2,7})/gi)]
+      .map((m) => Math.round(Number(m[1].replace(/,/g, ""))))
+      .filter((n) => Number.isFinite(n) && n >= 49 && n < 500000);
+    const manualDealPrice = numMatches[0] || 0;
+    const manualOriginalPrice =
+      numMatches.length >= 2 && numMatches[1] > manualDealPrice ? numMatches[1] : 0;
+    const manualTitle = remainder
+      .replace(/(?:mrp|price|at|now|only|deal|rs\.?|₹|:|\(|\)|-)/gi, " ")
+      .replace(/[\d,]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
     const dealPrice =
       draft.estimatedPrice && draft.estimatedPrice > 0
         ? Math.round(draft.estimatedPrice)
-        : 0;
+        : manualDealPrice;
     if (dealPrice <= 0) {
       await sendTelegramReply(
         chatId,
-        "⚠️ Couldn't read the live price from that store automatically (bot blocked). Please add this deal manually in <b>deal8.in/admin</b> so no fake price goes live.",
+        "⚠️ Store blocked auto-reading the price.\n\nJust resend like this (Quick-Add):\n<code>" +
+          escapeHtml(url) +
+          " 799 1999 Product Name</code>",
         db.settings
       );
       return NextResponse.json({ ok: true, skipped_no_price: true });
     }
-    const title = (draft.title || "New Verified Deal").trim();
+    const store = draft.primaryStore || detectStoreFromUrl(url);
+    const title = (
+      (draft.title && draft.title !== `${store} Featured Product` && draft.title !== `${store} Featured Deal`
+        ? draft.title
+        : "") ||
+      manualTitle ||
+      draft.title ||
+      "New Verified Deal"
+    ).trim();
     const originalPrice =
       draft.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
         ? Math.round(draft.estimatedOriginalPrice)
+        : manualOriginalPrice > dealPrice
+        ? manualOriginalPrice
         : dealPrice;
     const discountPercent = calculateDiscount(originalPrice, dealPrice);
+    const category = detectCategoryFromText(title, store, {
+      url,
+      description: String(draft.description || ""),
+    });
 
     let baseSlug = slugify(title);
     if (!baseSlug) baseSlug = `deal-${Date.now()}`;
@@ -122,12 +165,12 @@ export async function POST(req: NextRequest) {
         draft.imageUrl && isRealProductImage(draft.imageUrl)
           ? draft.imageUrl
           : "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
-      category: draft.category || "Tech & Gadgets",
+      category,
       originalPrice,
       dealPrice,
       discountPercent,
       priceHistory: [{ date: nowIso.slice(0, 10), price: dealPrice }],
-      primaryStore: draft.primaryStore || "Amazon",
+      primaryStore: store,
       primaryUrl: url,
       collections: [],
       badge: discountPercent >= 40 ? "Hot Deal" : undefined,
