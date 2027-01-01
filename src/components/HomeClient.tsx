@@ -84,25 +84,7 @@ export function HomeClient({
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const [noticeBanner, setNoticeBanner] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
   const { savedIds } = useSavedDeals();
-
-  useEffect(() => {
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const y = window.scrollY;
-        // Hysteresis prevents jitter/flicker right at the scroll threshold
-        setIsScrolled((prev) => (prev ? y > 28 : y > 96));
-        ticking = false;
-      });
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   const isFirstRender = useRef(true);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -212,15 +194,13 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      {/* Sticky Morphing Category Bar: 60fps GPU-smooth, zero jitter */}
+      {/* Sticky Category Bar: crisp icon-above-label on BOTH mobile & desktop, 100% solid 60/120fps zero lag */}
       {!activeCollection && !storePageTitle && (
         <nav
           aria-label="Categories"
-          className={`sticky top-[106px] md:top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-shadow duration-150 will-change-transform ${
-            isScrolled ? "shadow-[0_2px_10px_rgba(15,23,42,0.06)]" : ""
-          }`}
+          className="sticky top-[106px] md:top-16 z-30 bg-white border-b border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
         >
-          <div className="max-w-7xl mx-auto px-1.5 sm:px-6 grid grid-cols-7 md:flex md:items-center md:justify-start md:gap-7">
+          <div className="max-w-7xl mx-auto px-1 sm:px-6 grid grid-cols-7">
             {CATEGORY_ITEMS.map(({ key, label, shortLabel, Icon }) => {
               const active = selectedCategory === key;
               return (
@@ -228,35 +208,28 @@ export function HomeClient({
                   key={key}
                   type="button"
                   onClick={() => setSelectedCategory(key)}
-                  className={`relative flex flex-col md:flex-row items-center justify-center md:gap-1.5 px-0.5 md:px-0 py-2 md:py-2.5 cursor-pointer ${
+                  className={`relative flex flex-col items-center justify-center gap-1 py-2 md:py-2.5 px-0.5 cursor-pointer transition-colors ${
                     active
                       ? "text-orange-600"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {/* Show clean icon at top, hide cleanly on scroll (zero layout reflow!) */}
-                  {!isScrolled && (
-                    <span className="flex items-center justify-center mb-0.5 md:mb-0">
-                      <Icon
-                        className={`w-[18px] h-[18px] md:w-4 md:h-4 ${
-                          active ? "text-orange-600" : "text-slate-500"
-                        }`}
-                        strokeWidth={active ? 2.2 : 1.75}
-                      />
-                    </span>
-                  )}
-
+                  <Icon
+                    className={`w-[18px] h-[18px] md:w-5 md:h-5 ${
+                      active ? "text-orange-600" : "text-slate-500"
+                    }`}
+                    strokeWidth={active ? 2.2 : 1.75}
+                  />
                   <span
-                    className={`text-[10.5px] sm:text-xs md:text-[13px] whitespace-nowrap leading-tight ${
+                    className={`text-[10.5px] sm:text-xs whitespace-nowrap leading-tight ${
                       active ? "font-bold text-slate-900" : "font-medium"
                     }`}
                   >
                     <span className="md:hidden">{shortLabel}</span>
                     <span className="hidden md:inline">{label}</span>
                   </span>
-
                   {active && (
-                    <span className="absolute inset-x-1.5 md:inset-x-0 bottom-0 h-[2.5px] rounded-full bg-orange-600" />
+                    <span className="absolute inset-x-1.5 md:inset-x-6 bottom-0 h-[2.5px] rounded-full bg-orange-600" />
                   )}
                 </button>
               );
