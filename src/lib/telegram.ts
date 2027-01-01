@@ -98,7 +98,7 @@ export function getTelegramCredentials(settings?: SiteSettings): {
   };
 }
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -169,6 +169,25 @@ ${priceLine}
 
     const tgJson = (await tgRes.json()) as { ok?: boolean; description?: string };
     if (!tgRes.ok || !tgJson.ok) {
+      // If Telegram couldn't fetch the merchant image URL, gracefully fall back to text post
+      if (usePhoto && /http url|wrong file|image|photo|webpage/i.test(tgJson.description || "")) {
+        const fallbackRes = await fetch(
+          `https://api.telegram.org/bot${botToken}/sendMessage`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: caption,
+              parse_mode: "HTML",
+              disable_web_page_preview: false,
+            }),
+            signal: AbortSignal.timeout(8000),
+          }
+        );
+        const fbJson = (await fallbackRes.json()) as { ok?: boolean; description?: string };
+        if (fallbackRes.ok && fbJson.ok) return { ok: true };
+      }
       return {
         ok: false,
         error: tgJson.description || "Telegram API rejected the post.",

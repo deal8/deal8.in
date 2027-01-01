@@ -1,10 +1,13 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { calculateDiscount, formatINR, slugify } from "@/lib/affiliate";
 import { extractDealFromUrl, normalizeProductUrl } from "@/lib/intelligence";
 import {
+  escapeHtml,
   evaluateTelegramWorthiness,
   extractFirstUrl,
+  isRealProductImage,
   publishDealToTelegram,
   sendTelegramReply,
 } from "@/lib/telegram";
@@ -25,8 +28,10 @@ interface TelegramUpdate {
 export async function POST(req: NextRequest) {
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (expectedSecret) {
-    const gotSecret = req.headers.get("x-telegram-bot-api-secret-token");
-    if (gotSecret !== expectedSecret) {
+    const gotSecret = req.headers.get("x-telegram-bot-api-secret-token") || "";
+    const a = Buffer.from(gotSecret);
+    const b = Buffer.from(expectedSecret);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   }
@@ -72,18 +77,26 @@ export async function POST(req: NextRequest) {
     if (duplicate) {
       await sendTelegramReply(
         chatId,
-        `⚠️ Already listed: <b>${duplicate.title}</b>\nhttps://deal8.in/deal/${duplicate.slug}`,
+        `⚠️ Already listed: <b>${escapeHtml(duplicate.title)}</b>\nhttps://deal8.in/deal/${duplicate.slug}`,
         db.settings
       );
       return NextResponse.json({ ok: true, duplicate: true });
     }
 
     const draft = await extractDealFromUrl(url);
-    const title = (draft.title || "New Verified Deal").trim();
     const dealPrice =
       draft.estimatedPrice && draft.estimatedPrice > 0
         ? Math.round(draft.estimatedPrice)
-        : 999;
+        : 0;
+    if (dealPrice <= 0) {
+      await sendTelegramReply(
+        chatId,
+        "⚠️ Couldn't read the live price from that store automatically (bot blocked). Please add this deal manually in <b>deal8.in/admin</b> so no fake price goes live.",
+        db.settings
+      );
+      return NextResponse.json({ ok: true, skipped_no_price: true });
+    }
+    const title = (draft.title || "New Verified Deal").trim();
     const originalPrice =
       draft.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
         ? Math.round(draft.estimatedOriginalPrice)
@@ -100,13 +113,13 @@ export async function POST(req: NextRequest) {
 
     const nowIso = new Date().toISOString();
     const newDeal: Deal = {
-      id: `deal-tg-${Date.now()}`,
+      id: `deal-tg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       slug: finalSlug,
       title,
       description: String(draft.description || title).trim(),
       highlights: Array.isArray(draft.highlights) ? draft.highlights : [],
       imageUrl:
-        draft.imageUrl && isSafeHttpUrl(draft.imageUrl)
+        draft.imageUrl && isRealProductImage(draft.imageUrl)
           ? draft.imageUrl
           : "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
       category: draft.category || "Tech & Gadgets",
@@ -148,7 +161,7 @@ export async function POST(req: NextRequest) {
 
     await sendTelegramReply(
       chatId,
-      `🚀 <b>Published Live!</b>\n<b>${newDeal.title}</b>\n💰 ${formatINR(newDeal.dealPrice)}\n\n🔗 Page: https://deal8.in/deal/${newDeal.slug}\n👉 Affiliate: https://deal8.in/go/${newDeal.slug}\n\n${channelNote}`,
+      `🚀 <b>Published Live!</b>\n<b>${escapeHtml(newDeal.title)}</b>\n💰 ${formatINR(newDeal.dealPrice)}\n\n🔗 Page: https://deal8.in/deal/${newDeal.slug}\n👉 Affiliate: https://deal8.in/go/${newDeal.slug}\n\n${escapeHtml(channelNote)}`,
       db.settings
     );
 
