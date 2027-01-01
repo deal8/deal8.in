@@ -116,7 +116,11 @@ export function AutomationPanel() {
         await loadStatus();
       }
     } catch {
-      setMessage({ type: "err", text: "Network error while running autopilot." });
+      setMessage({
+        type: "err",
+        text: "Connection timed out while waiting for response — refreshing live status to check what completed.",
+      });
+      await loadStatus();
     } finally {
       setRunning(false);
     }

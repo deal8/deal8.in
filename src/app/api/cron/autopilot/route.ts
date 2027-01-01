@@ -21,6 +21,10 @@ import { syncAutoCollections } from "@/lib/autoContent";
 import { AutomationRunLog, Deal } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const OFFER_SCAN_TIME_BUDGET_MS = 18000;
+const OFFER_BATCH_SIZE = 4;
 
 interface CuelinksOffer {
   id?: string | number;
@@ -150,104 +154,132 @@ async function runAutopilot(req: NextRequest) {
       };
       collectedOffers.sort((a, b) => majorPriority(a) - majorPriority(b));
 
+      const scanStartMs = Date.now();
+      const existingUrls = new Set(
+        db.deals.map((d) => normalizeProductUrl(d.primaryUrl))
+      );
+      const existingTitles = new Set(
+        db.deals.map((d) => d.title.toLowerCase())
+      );
+
+      // Pre-filter candidates in memory before hitting merchant sites
+      const eligibleOffers: {
+        offer: CuelinksOffer;
+        rawTitle: string;
+        targetUrl: string;
+        sourceUrl: string;
+      }[] = [];
+
+      for (const offer of collectedOffers) {
+        const rawTitle = String(offer.title || "").trim();
+        const targetUrl = String(offer.affiliate_url || offer.url || "").trim();
+        const sourceUrl = String(offer.url || targetUrl).trim();
+        if (!rawTitle || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
+        if (!isLikelyProductUrl(sourceUrl)) {
+          skippedIncomplete++;
+          continue;
+        }
+        const normTarget = normalizeProductUrl(targetUrl);
+        if (existingUrls.has(normTarget) || existingTitles.has(rawTitle.toLowerCase())) {
+          continue;
+        }
+        existingUrls.add(normTarget);
+        existingTitles.add(rawTitle.toLowerCase());
+        eligibleOffers.push({ offer, rawTitle, targetUrl, sourceUrl });
+      }
+
       if (cuelinksStatus === "ok") {
-        for (const offer of collectedOffers) {
+        // Fetch merchant pages in parallel batches with a hard 18s time budget
+        // so Hostinger & cron-job.org never hit a 30s gateway timeout!
+        for (let b = 0; b < eligibleOffers.length; b += OFFER_BATCH_SIZE) {
           if (newlyImported.length >= maxImport) break;
-          const rawTitle = String(offer.title || "").trim();
-          const targetUrl = String(offer.affiliate_url || offer.url || "").trim();
-          const sourceUrl = String(offer.url || targetUrl).trim();
-          if (!rawTitle || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
+          if (Date.now() - scanStartMs >= OFFER_SCAN_TIME_BUDGET_MS) break;
 
-          // Skip store homepages & generic collection/sale landing pages
-          if (!isLikelyProductUrl(sourceUrl)) {
-            skippedIncomplete++;
-            continue;
-          }
-
-          const normTarget = normalizeProductUrl(targetUrl);
-          const exists = db.deals.some(
-            (d) =>
-              normalizeProductUrl(d.primaryUrl) === normTarget ||
-              d.title.toLowerCase() === rawTitle.toLowerCase()
-          );
-          if (exists) continue;
-
-          // Extract real product metadata, Shopify compare_at_price MRP & product image
-          const draft = isSafeHttpUrl(sourceUrl)
-            ? await extractDealFromUrl(sourceUrl)
-            : null;
-
-          const offerImg = String(offer.image_url || "").trim();
-          const bestImage =
-            (draft?.imageUrl && isRealProductImage(draft.imageUrl) && draft.imageUrl) ||
-            (isRealProductImage(offerImg) ? offerImg : "");
-
-          const dealPrice =
-            draft?.estimatedPrice && draft.estimatedPrice > 0
-              ? Math.round(draft.estimatedPrice)
-              : 0;
-          const originalPrice =
-            draft?.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
-              ? Math.round(draft.estimatedOriginalPrice)
-              : dealPrice;
-          const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
-          const discountPercent = calculateDiscount(originalPrice, dealPrice);
-
-          // Strict quality rule: require real product image + real price + (at least 15% OFF OR coupon)
-          if (!bestImage || dealPrice <= 0 || (discountPercent < 15 && !hasCoupon)) {
-            skippedIncomplete++;
-            continue;
-          }
-
-          const title = (draft?.title || rawTitle).slice(0, 140);
-          const baseSlug = slugify(title) || `offer-${Date.now()}`;
-          let finalSlug = baseSlug;
-          let counter = 2;
-          while (db.deals.some((d) => d.slug === finalSlug)) {
-            finalSlug = `${baseSlug}-${counter++}`;
-          }
-
-          const store = detectStoreFromUrl(sourceUrl || targetUrl);
-          const category = detectCategoryFromText(
-            `${title} ${offer.description || draft?.description || ""}`,
-            store
+          const batch = eligibleOffers.slice(b, b + OFFER_BATCH_SIZE);
+          const drafts = await Promise.all(
+            batch.map(async (item) => {
+              const draft = isSafeHttpUrl(item.sourceUrl)
+                ? await extractDealFromUrl(item.sourceUrl)
+                : null;
+              return { item, draft };
+            })
           );
 
-          const newDeal: Deal = {
-            id: `deal-ap-${Date.now()}-${newlyImported.length}`,
-            slug: finalSlug,
-            title,
-            description: String(draft?.description || offer.description || title)
-              .trim()
-              .slice(0, 220),
-            highlights: draft?.highlights || [],
-            imageUrl: bestImage,
-            category,
-            originalPrice,
-            dealPrice,
-            discountPercent,
-            priceHistory: [{ date: nowIso.slice(0, 10), price: dealPrice }],
-            primaryStore: store,
-            primaryUrl: targetUrl,
-            couponCode: offer.coupon_code
-              ? String(offer.coupon_code).trim()
-              : undefined,
-            collections: [],
-            badge:
-              discountPercent >= 50
-                ? "Lowest Price"
-                : discountPercent >= 35
-                ? "Hot Deal"
+          for (const { item: { offer, rawTitle, targetUrl, sourceUrl }, draft } of drafts) {
+            if (newlyImported.length >= maxImport) break;
+
+            const offerImg = String(offer.image_url || "").trim();
+            const bestImage =
+              (draft?.imageUrl && isRealProductImage(draft.imageUrl) && draft.imageUrl) ||
+              (isRealProductImage(offerImg) ? offerImg : "");
+
+            const dealPrice =
+              draft?.estimatedPrice && draft.estimatedPrice > 0
+                ? Math.round(draft.estimatedPrice)
+                : 0;
+            const originalPrice =
+              draft?.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
+                ? Math.round(draft.estimatedOriginalPrice)
+                : dealPrice;
+            const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
+            const discountPercent = calculateDiscount(originalPrice, dealPrice);
+
+            // Strict quality rule: require real product image + real price + (at least 15% OFF OR coupon)
+            if (!bestImage || dealPrice <= 0 || (discountPercent < 15 && !hasCoupon)) {
+              skippedIncomplete++;
+              continue;
+            }
+
+            const title = (draft?.title || rawTitle).slice(0, 140);
+            const baseSlug = slugify(title) || `offer-${Date.now()}`;
+            let finalSlug = baseSlug;
+            let counter = 2;
+            while (db.deals.some((d) => d.slug === finalSlug)) {
+              finalSlug = `${baseSlug}-${counter++}`;
+            }
+
+            const store = detectStoreFromUrl(sourceUrl || targetUrl);
+            const category = detectCategoryFromText(
+              `${title} ${offer.description || draft?.description || ""}`,
+              store
+            );
+
+            const newDeal: Deal = {
+              id: `deal-ap-${Date.now()}-${newlyImported.length}`,
+              slug: finalSlug,
+              title,
+              description: String(draft?.description || offer.description || title)
+                .trim()
+                .slice(0, 220),
+              highlights: draft?.highlights || [],
+              imageUrl: bestImage,
+              category,
+              originalPrice,
+              dealPrice,
+              discountPercent,
+              priceHistory: [{ date: nowIso.slice(0, 10), price: dealPrice }],
+              primaryStore: store,
+              primaryUrl: targetUrl,
+              couponCode: offer.coupon_code
+                ? String(offer.coupon_code).trim()
                 : undefined,
-            status: "active",
-            clicks: 0,
-            reportCount: 0,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          };
+              collections: [],
+              badge:
+                discountPercent >= 50
+                  ? "Lowest Price"
+                  : discountPercent >= 35
+                  ? "Hot Deal"
+                  : undefined,
+              status: "active",
+              clicks: 0,
+              reportCount: 0,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            };
 
-          db.deals.unshift(newDeal);
-          newlyImported.push(newDeal);
+            db.deals.unshift(newDeal);
+            newlyImported.push(newDeal);
+          }
         }
       }
     } catch {
