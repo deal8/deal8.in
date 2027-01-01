@@ -384,16 +384,53 @@ function extractMetaTag(html: string, key: string): string {
 
 function normalizeImageUrl(raw: string): string {
   if (!raw) return "";
-  let cleaned = raw.replace(/\\\//g, "/").trim();
+  let cleaned = raw
+    .replace(/\\u002[fF]/g, "/")
+    .replace(/\\\//g, "/")
+    .replace(/&amp;/g, "&")
+    .trim();
   if (cleaned.startsWith("//")) cleaned = `https:${cleaned}`;
   if (cleaned.startsWith("http://")) {
     cleaned = cleaned.replace("http://", "https://");
   }
-  // Ignore generic store logos / favicons
-  if (/logo|favicon|sprite|placeholder|og-default/i.test(cleaned)) {
+  // Fix Myntra template placeholders: h_($height),q_($qualityPercentage),w_($width)
+  cleaned = cleaned
+    .replace(/h_\(\$height\)/gi, "h_720")
+    .replace(/q_\(\$qualityPercentage\)/gi, "q_90")
+    .replace(/w_\(\$width\)/gi, "w_540")
+    .replace(/\{@width\}/gi, "800")
+    .replace(/\{@height\}/gi, "800")
+    .replace(/\{@quality\}/gi, "80");
+
+  // Ignore generic store logos / favicons / tracking pixels
+  if (/logo|favicon|sprite|placeholder|og-default|1x1|blank\./i.test(cleaned)) {
     return "";
   }
   return /^https:\/\//i.test(cleaned) ? cleaned : "";
+}
+
+function findProductNode(node: unknown): Record<string, unknown> | null {
+  if (!node || typeof node !== "object") return null;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findProductNode(item);
+      if (found) return found;
+    }
+    return null;
+  }
+  const obj = node as Record<string, unknown>;
+  const type = String(obj["@type"] || "").toLowerCase();
+  if (type === "product" || type === "productgroup") {
+    return obj;
+  }
+  if (Array.isArray(obj["@graph"])) {
+    const found = findProductNode(obj["@graph"]);
+    if (found) return found;
+  }
+  if (obj.name && (obj.offers || obj.image)) {
+    return obj;
+  }
+  return null;
 }
 
 function extractJsonLdProduct(html: string): {
@@ -401,6 +438,7 @@ function extractJsonLdProduct(html: string): {
   description?: string;
   image?: string;
   price?: number;
+  originalPrice?: number;
 } {
   const scripts = html.match(
     /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
@@ -414,25 +452,36 @@ function extractJsonLdProduct(html: string): {
         .replace(/<\/script>/i, "")
         .trim();
       const parsed = JSON.parse(jsonText);
-      const items = Array.isArray(parsed) ? parsed : [parsed];
-      for (const item of items) {
-        if (item?.["@type"] === "Product" || item?.name) {
-          const rawImg = Array.isArray(item.image)
-            ? item.image[0]
-            : typeof item.image === "object"
-            ? item.image?.url
-            : item.image;
-          const rawPrice =
-            item?.offers?.price ??
-            (Array.isArray(item?.offers) ? item.offers[0]?.price : undefined);
-          return {
-            title: item.name ? String(item.name) : undefined,
-            description: item.description ? String(item.description) : undefined,
-            image: rawImg ? normalizeImageUrl(String(rawImg)) : undefined,
-            price: rawPrice ? Number(rawPrice) : undefined,
-          };
-        }
-      }
+      const item = findProductNode(parsed);
+      if (!item) continue;
+
+      const imgField = item.image;
+      const rawImg = Array.isArray(imgField)
+        ? typeof imgField[0] === "object"
+          ? (imgField[0] as Record<string, unknown>)?.url
+          : imgField[0]
+        : typeof imgField === "object" && imgField !== null
+        ? (imgField as Record<string, unknown>)?.url
+        : imgField;
+
+      const offersField = item.offers;
+      const offer = (
+        Array.isArray(offersField) ? offersField[0] : offersField
+      ) as Record<string, unknown> | undefined;
+
+      const rawPrice = offer?.price ?? offer?.lowPrice;
+      const rawHigh = offer?.highPrice;
+      const priceNum = rawPrice ? Number(String(rawPrice).replace(/,/g, "")) : undefined;
+      const highNum = rawHigh ? Number(String(rawHigh).replace(/,/g, "")) : undefined;
+
+      return {
+        title: item.name ? String(item.name) : undefined,
+        description: item.description ? String(item.description) : undefined,
+        image: rawImg ? normalizeImageUrl(String(rawImg)) : undefined,
+        price: priceNum && Number.isFinite(priceNum) ? Math.round(priceNum) : undefined,
+        originalPrice:
+          highNum && Number.isFinite(highNum) ? Math.round(highNum) : undefined,
+      };
     } catch {
       // Ignore malformed JSON-LD blocks
     }
@@ -442,16 +491,23 @@ function extractJsonLdProduct(html: string): {
 
 function extractStoreCdnImage(html: string): string {
   const patterns = [
-    /https?:\\?\/\\?\/assets\.myntassets\.com\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
-    /https?:\\?\/\\?\/assets\.ajio\.com\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
-    /https?:\\?\/\\?\/images-static\.nykaa\.com\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
-    /https?:\\?\/\\?\/m\.media-amazon\.com\\?\/images\\?\/I\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
-    /https?:\\?\/\\?\/rukminim\d*\.flixcart\.com\\?\/image\\?\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    // Myntra (both escaped & unescaped, with or without query/template)
+    /https?:(?:\\?\/|\\u002[fF]){2}assets\.myntassets\.com(?:\\?\/|\\u002[fF])[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    /"(?:imageURL|searchImage|secureSrc)"\s*:\s*"(https?:[^"]+myntassets\.com[^"]+)"/i,
+    // Ajio
+    /https?:(?:\\?\/|\\u002[fF]){2}assets\.ajio\.com(?:\\?\/|\\u002[fF])[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    // Nykaa
+    /https?:(?:\\?\/|\\u002[fF]){2}images-static\.nykaa\.com(?:\\?\/|\\u002[fF])[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    // Amazon
+    /https?:(?:\\?\/|\\u002[fF]){2}m\.media-amazon\.com(?:\\?\/|\\u002[fF])images(?:\\?\/|\\u002[fF])I(?:\\?\/|\\u002[fF])[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
+    // Flipkart
+    /https?:(?:\\?\/|\\u002[fF]){2}rukminim\d*\.flixcart\.com(?:\\?\/|\\u002[fF])image(?:\\?\/|\\u002[fF])[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i,
   ];
   for (const regex of patterns) {
     const match = html.match(regex);
-    if (match?.[0]) {
-      const normalized = normalizeImageUrl(match[0]);
+    const candidate = match?.[1] || match?.[0];
+    if (candidate) {
+      const normalized = normalizeImageUrl(candidate);
       if (normalized) return normalized;
     }
   }
@@ -611,11 +667,15 @@ export async function extractDealFromUrl(
     const res = await fetch(rawUrl, {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        Accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "en-IN,en;q=0.9",
+        "Cache-Control": "no-cache",
+        "Upgrade-Insecure-Requests": "1",
       },
       redirect: "follow",
-      signal: AbortSignal.timeout(7000),
+      signal: AbortSignal.timeout(8000),
     });
 
     if (res.ok) {
@@ -625,20 +685,34 @@ export async function extractDealFromUrl(
       title =
         ld.title ||
         extractMetaTag(html, "og:title") ||
+        extractMetaTag(html, "twitter:title") ||
         decodeHtmlEntities(
           html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || ""
         );
       description =
         ld.description ||
         extractMetaTag(html, "og:description") ||
+        extractMetaTag(html, "twitter:description") ||
         extractMetaTag(html, "description");
       imageUrl =
         ld.image ||
         normalizeImageUrl(extractMetaTag(html, "og:image")) ||
+        normalizeImageUrl(extractMetaTag(html, "og:image:secure_url")) ||
+        normalizeImageUrl(extractMetaTag(html, "twitter:image")) ||
+        normalizeImageUrl(extractMetaTag(html, "twitter:image:src")) ||
         extractStoreCdnImage(html);
+
+      const metaPriceRaw =
+        extractMetaTag(html, "product:price:amount") ||
+        extractMetaTag(html, "og:price:amount");
+      const metaPrice = metaPriceRaw
+        ? Math.round(Number(metaPriceRaw.replace(/,/g, "")))
+        : null;
 
       if (ld.price && ld.price > 50 && ld.price < 500000) {
         estimatedPrice = ld.price;
+      } else if (metaPrice && Number.isFinite(metaPrice) && metaPrice > 50 && metaPrice < 500000) {
+        estimatedPrice = metaPrice;
       } else {
         const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
         if (priceMatch) {
@@ -647,13 +721,17 @@ export async function extractDealFromUrl(
         }
       }
 
-      const mrpMatch = html.match(
-        /(?:mrp|maxPrice|listPrice|highPrice|originalPrice)["']?\s*[:=]\s*["']?(\d{2,6})/i
-      );
-      if (mrpMatch?.[1]) {
-        const mrp = Number(mrpMatch[1]);
-        if (mrp > (estimatedPrice || 0) && mrp < 500000) {
-          estimatedOriginalPrice = mrp;
+      if (ld.originalPrice && ld.originalPrice > (estimatedPrice || 0) && ld.originalPrice < 500000) {
+        estimatedOriginalPrice = ld.originalPrice;
+      } else {
+        const mrpMatch = html.match(
+          /(?:mrp|maxPrice|listPrice|highPrice|originalPrice)["']?\s*[:=]\s*["']?(\d{2,6})/i
+        );
+        if (mrpMatch?.[1]) {
+          const mrp = Number(mrpMatch[1]);
+          if (mrp > (estimatedPrice || 0) && mrp < 500000) {
+            estimatedOriginalPrice = mrp;
+          }
         }
       }
     }

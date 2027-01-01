@@ -2,8 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount, slugify } from "@/lib/affiliate";
-import { detectCategoryFromText, detectStoreFromUrl } from "@/lib/intelligence";
-import { publishDealToTelegram } from "@/lib/telegram";
+import {
+  detectCategoryFromText,
+  detectStoreFromUrl,
+  extractDealFromUrl,
+  normalizeProductUrl,
+} from "@/lib/intelligence";
+import {
+  TELEGRAM_MAX_DAILY_POSTS,
+  countTelegramPostsLast24h,
+  evaluateTelegramWorthiness,
+  isRealProductImage,
+  publishDealToTelegram,
+} from "@/lib/telegram";
 import { isSafeHttpUrl } from "@/lib/validation";
 import { Deal } from "@/lib/types";
 
@@ -20,9 +31,6 @@ interface CuelinksOffer {
   store_name?: string;
 }
 
-const DEFAULT_FALLBACK_IMG =
-  "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=800&q=80";
-
 async function runAutopilot(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization");
@@ -38,38 +46,51 @@ async function runAutopilot(req: NextRequest) {
 
   const expireDays = Math.min(
     90,
-    Math.max(1, Number(req.nextUrl.searchParams.get("expireDays") || 10))
+    Math.max(1, Number(req.nextUrl.searchParams.get("expireDays") || 7))
+  );
+  const removeDays = Math.min(
+    180,
+    Math.max(expireDays, Number(req.nextUrl.searchParams.get("removeDays") || 14))
   );
   const maxImport = Math.min(
-    20,
-    Math.max(0, Number(req.nextUrl.searchParams.get("limit") || 10))
+    15,
+    Math.max(0, Number(req.nextUrl.searchParams.get("limit") || 8))
   );
   const maxTgPosts = Math.min(
     5,
-    Math.max(0, Number(req.nextUrl.searchParams.get("tgLimit") || 3))
+    Math.max(0, Number(req.nextUrl.searchParams.get("tgLimit") || 2))
   );
 
   const db = readDb();
   const now = new Date();
   const nowIso = now.toISOString();
   const expireCutoffMs = now.getTime() - expireDays * 24 * 60 * 60 * 1000;
+  const removeCutoffMs = now.getTime() - removeDays * 24 * 60 * 60 * 1000;
 
-  // 1) Auto-expire stale active deals
+  // 1) Auto-expire stale active deals & auto-remove long-expired deals
   let expiredCount = 0;
-  for (const deal of db.deals) {
-    if (deal.status === "active") {
-      const updatedMs = Date.parse(deal.updatedAt || deal.createdAt);
-      if (Number.isFinite(updatedMs) && updatedMs < expireCutoffMs) {
-        deal.status = "expired";
-        deal.updatedAt = nowIso;
-        expiredCount++;
-      }
-    }
-  }
+  let removedCount = 0;
+  const keptDeals: Deal[] = [];
 
-  // 2) Auto-import fresh offers from Cuelinks API (if configured)
+  for (const deal of db.deals) {
+    const updatedMs = Date.parse(deal.updatedAt || deal.createdAt);
+    if (deal.status === "expired" && Number.isFinite(updatedMs) && updatedMs < removeCutoffMs) {
+      removedCount++;
+      continue;
+    }
+    if (deal.status === "active" && Number.isFinite(updatedMs) && updatedMs < expireCutoffMs) {
+      deal.status = "expired";
+      deal.updatedAt = nowIso;
+      expiredCount++;
+    }
+    keptDeals.push(deal);
+  }
+  db.deals = keptDeals;
+
+  // 2) Auto-import ONLY REAL deals from Cuelinks API (never fake 1999/999 prices)
   const apiKey = db.settings.cuelinksApiKey || process.env.CUELINKS_API_KEY || "";
   const newlyImported: Deal[] = [];
+  let skippedIncomplete = 0;
   let cuelinksStatus: string = apiKey ? "ok" : "skipped_no_api_key";
 
   if (apiKey && maxImport > 0) {
@@ -93,17 +114,46 @@ async function runAutopilot(req: NextRequest) {
 
         for (const offer of offers) {
           if (newlyImported.length >= maxImport) break;
-          const title = String(offer.title || "").trim();
+          const rawTitle = String(offer.title || "").trim();
           const targetUrl = String(offer.affiliate_url || offer.url || "").trim();
-          if (!title || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
+          const sourceUrl = String(offer.url || targetUrl).trim();
+          if (!rawTitle || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
 
+          const normTarget = normalizeProductUrl(targetUrl);
           const exists = db.deals.some(
             (d) =>
-              d.primaryUrl === targetUrl ||
-              d.title.toLowerCase() === title.toLowerCase()
+              normalizeProductUrl(d.primaryUrl) === normTarget ||
+              d.title.toLowerCase() === rawTitle.toLowerCase()
           );
           if (exists) continue;
 
+          // Extract real product metadata & image from merchant URL when possible
+          const draft = isSafeHttpUrl(sourceUrl)
+            ? await extractDealFromUrl(sourceUrl)
+            : null;
+
+          const offerImg = String(offer.image_url || "").trim();
+          const bestImage =
+            (draft?.imageUrl && isRealProductImage(draft.imageUrl) && draft.imageUrl) ||
+            (isRealProductImage(offerImg) ? offerImg : "");
+
+          const dealPrice =
+            draft?.estimatedPrice && draft.estimatedPrice > 0
+              ? Math.round(draft.estimatedPrice)
+              : 0;
+          const originalPrice =
+            draft?.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
+              ? Math.round(draft.estimatedOriginalPrice)
+              : dealPrice;
+
+          // Strict quality rule: skip deals with NO real image OR NO real price
+          if (!bestImage || dealPrice <= 0) {
+            skippedIncomplete++;
+            continue;
+          }
+
+          const title = (draft?.title || rawTitle).slice(0, 140);
+          const discountPercent = calculateDiscount(originalPrice, dealPrice);
           const baseSlug = slugify(title) || `offer-${Date.now()}`;
           let finalSlug = baseSlug;
           let counter = 2;
@@ -111,31 +161,38 @@ async function runAutopilot(req: NextRequest) {
             finalSlug = `${baseSlug}-${counter++}`;
           }
 
-          const store = detectStoreFromUrl(targetUrl);
+          const store = detectStoreFromUrl(sourceUrl || targetUrl);
           const category = detectCategoryFromText(
-            `${title} ${offer.description || ""}`
+            `${title} ${offer.description || draft?.description || ""}`,
+            store
           );
-          const img = String(offer.image_url || "").trim();
 
           const newDeal: Deal = {
             id: `deal-ap-${Date.now()}-${newlyImported.length}`,
             slug: finalSlug,
-            title: title.slice(0, 140),
-            description: String(offer.description || title).trim().slice(0, 280),
-            highlights: [],
-            imageUrl: img && isSafeHttpUrl(img) ? img : DEFAULT_FALLBACK_IMG,
+            title,
+            description: String(draft?.description || offer.description || title)
+              .trim()
+              .slice(0, 220),
+            highlights: draft?.highlights || [],
+            imageUrl: bestImage,
             category,
-            originalPrice: 1999,
-            dealPrice: 999,
-            discountPercent: calculateDiscount(1999, 999),
-            priceHistory: [{ date: nowIso.slice(0, 10), price: 999 }],
+            originalPrice,
+            dealPrice,
+            discountPercent,
+            priceHistory: [{ date: nowIso.slice(0, 10), price: dealPrice }],
             primaryStore: store,
             primaryUrl: targetUrl,
             couponCode: offer.coupon_code
               ? String(offer.coupon_code).trim()
               : undefined,
             collections: [],
-            badge: "Hot Deal",
+            badge:
+              discountPercent >= 50
+                ? "Lowest Price"
+                : discountPercent >= 35
+                ? "Hot Deal"
+                : undefined,
             status: "active",
             clicks: 0,
             reportCount: 0,
@@ -152,15 +209,39 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
-  if (expiredCount > 0 || newlyImported.length > 0) {
-    writeDb(db);
+  // 3) Telegram Anti-Spam + High-Quality-Only Gate
+  const postedLast24h = countTelegramPostsLast24h(db.deals);
+  const remainingDailyBudget = Math.max(0, TELEGRAM_MAX_DAILY_POSTS - postedLast24h);
+  const allowedTgPosts = Math.min(maxTgPosts, remainingDailyBudget);
+
+  let telegramPosted = 0;
+  let telegramSkippedLowQuality = 0;
+
+  // Consider newly imported deals first, then any unposted high-quality active deals
+  const candidates = [
+    ...newlyImported,
+    ...db.deals.filter((d) => !newlyImported.some((n) => n.id === d.id)),
+  ];
+
+  for (const deal of candidates) {
+    if (telegramPosted >= allowedTgPosts) break;
+    const check = evaluateTelegramWorthiness(deal);
+    if (!check.worthy) {
+      if (newlyImported.some((n) => n.id === deal.id)) {
+        telegramSkippedLowQuality++;
+      }
+      continue;
+    }
+
+    const tg = await publishDealToTelegram(deal, db.settings);
+    if (tg.ok) {
+      deal.telegramPostedAt = nowIso;
+      telegramPosted++;
+    }
   }
 
-  // 3) Auto-post newly imported deals to Telegram (capped to avoid spam)
-  let telegramPosted = 0;
-  for (const deal of newlyImported.slice(0, maxTgPosts)) {
-    const tg = await publishDealToTelegram(deal, db.settings);
-    if (tg.ok) telegramPosted++;
+  if (expiredCount > 0 || removedCount > 0 || newlyImported.length > 0 || telegramPosted > 0) {
+    writeDb(db);
   }
 
   return NextResponse.json({
@@ -168,8 +249,12 @@ async function runAutopilot(req: NextRequest) {
     timestamp: nowIso,
     cuelinksStatus,
     importedCount: newlyImported.length,
+    skippedIncomplete,
     telegramPosted,
+    telegramSkippedLowQuality,
+    telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
+    removedCount,
     totalActiveDeals: db.deals.filter((d) => d.status === "active").length,
   });
 }

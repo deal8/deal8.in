@@ -27,6 +27,15 @@ export function buildAffiliateUrl(
       ? subId.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32)
       : "";
 
+    const isAlreadyMonetized =
+      ALREADY_MONETIZED_HOSTS.some((h) => host.includes(h)) ||
+      url.searchParams.has("affid") ||
+      url.searchParams.has("tag");
+
+    if (isAlreadyMonetized) {
+      return url.toString();
+    }
+
     if (
       store === "Amazon" ||
       host.includes("amazon.in") ||
@@ -41,12 +50,7 @@ export function buildAffiliateUrl(
       return url.toString();
     }
 
-    const isAlreadyMonetized =
-      ALREADY_MONETIZED_HOSTS.some((h) => host.includes(h)) ||
-      url.searchParams.has("affid") ||
-      url.searchParams.has("tag");
-
-    if (!isAlreadyMonetized && settings.cuelinksId) {
+    if (settings.cuelinksId) {
       const subParam = cleanSubId
         ? `&subid=${encodeURIComponent(cleanSubId)}`
         : "";

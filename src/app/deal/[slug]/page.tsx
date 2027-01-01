@@ -29,14 +29,26 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots:
+      deal.status === "expired"
+        ? { index: false, follow: true }
+        : { index: true, follow: true },
     alternates: {
       canonical: `/deal/${deal.slug}`,
     },
     openGraph: {
       title,
       description,
+      url: `https://deal8.in/deal/${deal.slug}`,
+      siteName: "deal8.in",
       images: deal.imageUrl ? [{ url: deal.imageUrl }] : undefined,
       type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: deal.imageUrl ? [deal.imageUrl] : undefined,
     },
   };
 }
@@ -63,6 +75,13 @@ export default async function DealDetailPage({
     )
     .slice(0, 4);
 
+  const updatedMs = Date.parse(deal.updatedAt || deal.createdAt);
+  const priceValidUntil = new Date(
+    (Number.isFinite(updatedMs) ? updatedMs : 0) + 7 * 24 * 60 * 60 * 1000
+  )
+    .toISOString()
+    .slice(0, 10);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -73,6 +92,11 @@ export default async function DealDetailPage({
       "@type": "Offer",
       priceCurrency: "INR",
       price: deal.dealPrice,
+      priceValidUntil,
+      seller: {
+        "@type": "Organization",
+        name: deal.primaryStore,
+      },
       availability:
         deal.status === "active"
           ? "https://schema.org/InStock"
@@ -81,11 +105,39 @@ export default async function DealDetailPage({
     },
   };
 
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://deal8.in" },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: deal.primaryStore,
+        item: `https://deal8.in/store/${deal.primaryStore.toLowerCase()}`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: deal.title,
+        item: `https://deal8.in/deal/${deal.slug}`,
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbLd).replace(/</g, "\\u003c"),
+        }}
       />
       <Navbar telegramUrl={db.settings.telegramChannelUrl} />
       <DealDetailClient deal={deal} relatedDeals={relatedDeals} />

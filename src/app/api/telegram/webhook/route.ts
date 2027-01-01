@@ -3,6 +3,7 @@ import { readDb, writeDb } from "@/lib/db";
 import { calculateDiscount, formatINR, slugify } from "@/lib/affiliate";
 import { extractDealFromUrl, normalizeProductUrl } from "@/lib/intelligence";
 import {
+  evaluateTelegramWorthiness,
   extractFirstUrl,
   publishDealToTelegram,
   sendTelegramReply,
@@ -127,10 +128,23 @@ export async function POST(req: NextRequest) {
     db.deals.unshift(newDeal);
     writeDb(db);
 
-    const tgPost = await publishDealToTelegram(newDeal, db.settings);
-    const channelNote = tgPost.ok
-      ? "✅ Also posted to your Telegram channel!"
-      : `ℹ️ Saved to site (channel post skipped: ${tgPost.error || "not configured"})`;
+    const check = evaluateTelegramWorthiness(newDeal);
+    let channelNote = "";
+    let telegramPosted = false;
+
+    if (check.worthy) {
+      const tgPost = await publishDealToTelegram(newDeal, db.settings);
+      telegramPosted = tgPost.ok;
+      if (tgPost.ok) {
+        newDeal.telegramPostedAt = new Date().toISOString();
+        writeDb(db);
+        channelNote = "✅ High-quality deal posted to your Telegram channel!";
+      } else {
+        channelNote = `ℹ️ Saved to site (channel post skipped: ${tgPost.error || "not configured"})`;
+      }
+    } else {
+      channelNote = `ℹ️ Saved to website only (skipped Telegram channel: ${check.reason})`;
+    }
 
     await sendTelegramReply(
       chatId,
@@ -141,7 +155,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       slug: newDeal.slug,
-      telegramPosted: tgPost.ok,
+      telegramPosted,
     });
   } catch {
     return NextResponse.json({ ok: false, error: "Webhook error" }, { status: 500 });

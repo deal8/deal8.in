@@ -26,6 +26,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    deal.telegramPostedAt = new Date().toISOString();
+    const { writeDb } = await import("@/lib/db");
+    writeDb(db);
+
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json(

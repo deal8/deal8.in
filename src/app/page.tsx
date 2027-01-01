@@ -21,18 +21,14 @@ export default function HomePage() {
     url: "https://deal8.in",
     logo: "https://deal8.in/logo.svg",
     email: db.settings.contactEmail,
-    telephone: "+91-9810000000",
     address: {
       "@type": "PostalAddress",
-      addressLocality: "New Delhi",
-      addressRegion: "DL",
       addressCountry: "IN",
     },
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer service",
       email: db.settings.contactEmail,
-      telephone: "+91-9810000000",
       areaServed: "IN",
       availableLanguage: ["English", "Hindi"],
     },
@@ -77,15 +73,21 @@ export default function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(organizationSchema).replace(/</g, "\\u003c"),
+        }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(websiteSchema).replace(/</g, "\\u003c"),
+        }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(itemListSchema).replace(/</g, "\\u003c"),
+        }}
       />
       <HomeClient
         initialDeals={feed.deals}

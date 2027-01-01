@@ -49,6 +49,7 @@ export interface Deal {
   status: DealStatus;
   clicks: number;
   reportCount: number;
+  telegramPostedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

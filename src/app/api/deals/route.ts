@@ -5,7 +5,10 @@ import { calculateDiscount, slugify } from "@/lib/affiliate";
 import { queryDealsFeed } from "@/lib/feed";
 import { Deal } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/validation";
-import { publishDealToTelegram } from "@/lib/telegram";
+import {
+  evaluateTelegramWorthiness,
+  publishDealToTelegram,
+} from "@/lib/telegram";
 
 export async function GET(req: NextRequest) {
   const db = readDb();
@@ -135,13 +138,27 @@ export async function POST(req: NextRequest) {
     writeDb(db);
 
     let telegramPosted = false;
+    let telegramSkipReason: string | undefined;
     if (body.autoPostTelegram !== false) {
-      const tgResult = await publishDealToTelegram(newDeal, db.settings);
-      telegramPosted = tgResult.ok;
+      const check = body.forceTelegram
+        ? { worthy: true }
+        : evaluateTelegramWorthiness(newDeal);
+      if (check.worthy) {
+        const tgResult = await publishDealToTelegram(newDeal, db.settings);
+        telegramPosted = tgResult.ok;
+        if (tgResult.ok) {
+          newDeal.telegramPostedAt = new Date().toISOString();
+          writeDb(db);
+        } else {
+          telegramSkipReason = tgResult.error;
+        }
+      } else {
+        telegramSkipReason = check.reason;
+      }
     }
 
     return NextResponse.json(
-      { deal: newDeal, telegramPosted },
+      { deal: newDeal, telegramPosted, telegramSkipReason },
       { status: 201 }
     );
   } catch {

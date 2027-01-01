@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { calculateDiscount, slugify } from "@/lib/affiliate";
-import { detectCategoryFromText, detectStoreFromUrl } from "@/lib/intelligence";
+import {
+  detectCategoryFromText,
+  detectStoreFromUrl,
+  extractDealFromUrl,
+  normalizeProductUrl,
+} from "@/lib/intelligence";
+import { isRealProductImage } from "@/lib/telegram";
+import { isSafeHttpUrl } from "@/lib/validation";
 import { Deal } from "@/lib/types";
 
 interface CuelinksOffer {
@@ -61,24 +68,56 @@ export async function POST(req: NextRequest) {
     const json = await res.json();
     const offers: CuelinksOffer[] = json?.offers || json?.data || [];
     if (!Array.isArray(offers) || offers.length === 0) {
-      return NextResponse.json({ importedCount: 0, message: "No offers returned." });
+      return NextResponse.json({
+        importedCount: 0,
+        skippedIncomplete: 0,
+        message: "No offers returned.",
+      });
     }
 
     const now = new Date().toISOString();
     let importedCount = 0;
+    let skippedIncomplete = 0;
 
-    for (const offer of offers.slice(0, 15)) {
-      const title = String(offer.title || "").trim();
+    for (const offer of offers.slice(0, 12)) {
+      const rawTitle = String(offer.title || "").trim();
       const targetUrl = String(offer.affiliate_url || offer.url || "").trim();
-      if (!title || !targetUrl) continue;
+      const sourceUrl = String(offer.url || targetUrl).trim();
+      if (!rawTitle || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
 
+      const normTarget = normalizeProductUrl(targetUrl);
       const exists = db.deals.some(
         (d) =>
-          d.primaryUrl === targetUrl ||
-          d.title.toLowerCase() === title.toLowerCase()
+          normalizeProductUrl(d.primaryUrl) === normTarget ||
+          d.title.toLowerCase() === rawTitle.toLowerCase()
       );
       if (exists) continue;
 
+      const draft = isSafeHttpUrl(sourceUrl)
+        ? await extractDealFromUrl(sourceUrl)
+        : null;
+
+      const offerImg = String(offer.image_url || "").trim();
+      const bestImage =
+        (draft?.imageUrl && isRealProductImage(draft.imageUrl) && draft.imageUrl) ||
+        (isRealProductImage(offerImg) ? offerImg : "");
+
+      const dealPrice =
+        draft?.estimatedPrice && draft.estimatedPrice > 0
+          ? Math.round(draft.estimatedPrice)
+          : 0;
+      const originalPrice =
+        draft?.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
+          ? Math.round(draft.estimatedOriginalPrice)
+          : dealPrice;
+
+      // Never import fake 1499/999 placeholder deals
+      if (!bestImage || dealPrice <= 0) {
+        skippedIncomplete++;
+        continue;
+      }
+
+      const title = (draft?.title || rawTitle).slice(0, 110);
       const baseSlug = slugify(title) || `offer-${Date.now()}`;
       let finalSlug = baseSlug;
       let counter = 2;
@@ -86,37 +125,42 @@ export async function POST(req: NextRequest) {
         finalSlug = `${baseSlug}-${counter++}`;
       }
 
-      const store = detectStoreFromUrl(targetUrl);
+      const store = detectStoreFromUrl(sourceUrl || targetUrl);
       const category = detectCategoryFromText(
-        `${title} ${offer.description || ""}`
+        `${title} ${offer.description || draft?.description || ""}`,
+        store
       );
+      const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
       const newDeal: Deal = {
         id: `deal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         slug: finalSlug,
-        title: title.slice(0, 110),
+        title,
         description:
-          String(offer.description || "").trim().slice(0, 180) ||
+          String(draft?.description || offer.description || "")
+            .trim()
+            .slice(0, 180) ||
           `Verified ${offer.store_name || store} offer imported via Cuelinks.`,
-        highlights: [
-          `Verified ${offer.store_name || store} offer`,
-          offer.coupon_code
-            ? `Use coupon code: ${offer.coupon_code}`
-            : "Direct affiliate offer",
-        ],
-        imageUrl:
-          offer.image_url ||
-          "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=800&q=80",
+        highlights:
+          draft?.highlights?.length
+            ? draft.highlights
+            : [
+                `Verified ${offer.store_name || store} offer`,
+                offer.coupon_code
+                  ? `Use coupon code: ${offer.coupon_code}`
+                  : "Direct affiliate offer",
+              ],
+        imageUrl: bestImage,
         category,
-        originalPrice: 1499,
-        dealPrice: 999,
-        discountPercent: calculateDiscount(1499, 999),
-        priceHistory: [{ date: now.slice(0, 10), price: 999 }],
+        originalPrice,
+        dealPrice,
+        discountPercent,
+        priceHistory: [{ date: now.slice(0, 10), price: dealPrice }],
         primaryStore: store,
         primaryUrl: targetUrl,
         couponCode: offer.coupon_code || undefined,
         collections: [],
-        badge: "Hot Deal",
+        badge: discountPercent >= 40 ? "Hot Deal" : undefined,
         status: "active",
         clicks: 0,
         reportCount: 0,
@@ -129,7 +173,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (importedCount > 0) writeDb(db);
-    return NextResponse.json({ importedCount });
+    return NextResponse.json({ importedCount, skippedIncomplete });
   } catch {
     return NextResponse.json(
       { error: "Failed to sync Cuelinks offers." },

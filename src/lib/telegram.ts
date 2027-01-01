@@ -1,10 +1,76 @@
 import { formatINR } from "./affiliate";
+import { computeDealScore } from "./intelligence";
 import { Deal, SiteSettings } from "./types";
 
 export interface TelegramPublishResult {
   ok: boolean;
   skipped?: boolean;
   error?: string;
+}
+
+export const TELEGRAM_MIN_DISCOUNT_PERCENT = 40;
+export const TELEGRAM_MIN_DEAL_SCORE = 72;
+export const TELEGRAM_MAX_DAILY_POSTS = 8;
+
+const FALLBACK_IMAGE_PATTERNS = [
+  "images.unsplash.com/photo-1523275335684-37898b6baf30",
+  "images.unsplash.com/photo-1607082348824-0a96f2a4b9da",
+];
+
+export function isRealProductImage(url: string | undefined): boolean {
+  if (!url || !/^https?:\/\//i.test(url)) return false;
+  return !FALLBACK_IMAGE_PATTERNS.some((p) => url.includes(p));
+}
+
+export interface TelegramQualityCheck {
+  worthy: boolean;
+  reason?: string;
+}
+
+/**
+ * Ensures ONLY high-quality, non-duplicate, real deals get posted to Telegram.
+ * Lower-discount or incomplete deals can still live on the website without spamming Telegram.
+ */
+export function evaluateTelegramWorthiness(
+  deal: Deal,
+  opts?: { allowAlreadyPosted?: boolean }
+): TelegramQualityCheck {
+  if (deal.status !== "active") {
+    return { worthy: false, reason: "Deal is not active." };
+  }
+  if (!opts?.allowAlreadyPosted && deal.telegramPostedAt) {
+    return { worthy: false, reason: "Already posted to Telegram." };
+  }
+  if (!deal.dealPrice || deal.dealPrice <= 0 || deal.originalPrice <= deal.dealPrice) {
+    return { worthy: false, reason: "Missing real discount/price verification." };
+  }
+  if (!isRealProductImage(deal.imageUrl)) {
+    return { worthy: false, reason: "Missing real product image." };
+  }
+
+  const score = computeDealScore(deal).score;
+  const highDiscount = deal.discountPercent >= TELEGRAM_MIN_DISCOUNT_PERCENT;
+  const highScore = score >= TELEGRAM_MIN_DEAL_SCORE;
+
+  if (!highDiscount && !highScore) {
+    return {
+      worthy: false,
+      reason: `Below Telegram bar (${deal.discountPercent}% off, score ${score}/100). Need ≥${TELEGRAM_MIN_DISCOUNT_PERCENT}% off or score ≥${TELEGRAM_MIN_DEAL_SCORE}.`,
+    };
+  }
+
+  return { worthy: true };
+}
+
+export function countTelegramPostsLast24h(deals: Deal[]): number {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  let count = 0;
+  for (const d of deals) {
+    if (!d.telegramPostedAt) continue;
+    const t = Date.parse(d.telegramPostedAt);
+    if (Number.isFinite(t) && t >= cutoff) count++;
+  }
+  return count;
 }
 
 export function getTelegramCredentials(settings?: SiteSettings): {
@@ -57,11 +123,12 @@ ${priceLine}
 
 👉 <a href="${goUrl}">Grab Deal Now</a> • <a href="${pageUrl}">Price History</a>`;
 
-  const endpoint = deal.imageUrl
+  const usePhoto = isRealProductImage(deal.imageUrl);
+  const endpoint = usePhoto
     ? `https://api.telegram.org/bot${botToken}/sendPhoto`
     : `https://api.telegram.org/bot${botToken}/sendMessage`;
 
-  const payload = deal.imageUrl
+  const payload = usePhoto
     ? {
         chat_id: chatId,
         photo: deal.imageUrl,
