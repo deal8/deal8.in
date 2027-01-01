@@ -89,7 +89,10 @@ export function formatINR(amount: number): string {
 }
 
 export function formatRelativeTime(isoDate: string): string {
-  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const ts = new Date(isoDate).getTime();
+  if (!Number.isFinite(ts)) return "Recently";
+  const diffMs = Date.now() - ts;
+  if (diffMs < 0) return "Just now";
   const mins = Math.floor(diffMs / 60000);
   if (mins < 1) return "Just now";
   if (mins < 60) return `${mins}m ago`;

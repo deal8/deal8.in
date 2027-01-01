@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { buildAffiliateUrl } from "@/lib/affiliate";
 import { isMySqlConfigured, logClickMySql } from "@/lib/mysql";
+import { isSafeHttpUrl } from "@/lib/validation";
 
 function resolveTrafficSource(req: NextRequest): string {
   const srcParam =
@@ -62,6 +63,14 @@ export async function GET(
     source
   );
 
+  if (!isSafeHttpUrl(destinationUrl)) {
+    const res = NextResponse.redirect("https://deal8.in/?notice=deal-not-found", {
+      status: 302,
+    });
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
+
   const ua = (req.headers.get("user-agent") || "").toLowerCase();
   const isBot =
     /bot|crawler|spider|slurp|googlebot|bingbot|ahrefs|semrush|yandex|baidu/i.test(
@@ -83,38 +92,25 @@ export async function GET(
           referrer,
         });
       } catch {
-        // Fallback to JSON below if MySQL is temporarily unavailable
-        deal.clicks = (deal.clicks || 0) + 1;
-        db.clicks.unshift({
-          id: clickId,
-          dealId: deal.id,
-          dealTitle: deal.title,
-          store: targetStore,
-          source,
-          timestamp: new Date().toISOString(),
-          referrer,
-        });
-        if (db.clicks.length > 500) {
-          db.clicks = db.clicks.slice(0, 500);
-        }
-        writeDb(db);
+        // Ignore MySQL write errors; JSON click counter still updates below
       }
-    } else {
-      deal.clicks = (deal.clicks || 0) + 1;
-      db.clicks.unshift({
-        id: clickId,
-        dealId: deal.id,
-        dealTitle: deal.title,
-        store: targetStore,
-        source,
-        timestamp: new Date().toISOString(),
-        referrer,
-      });
-      if (db.clicks.length > 500) {
-        db.clicks = db.clicks.slice(0, 500);
-      }
-      writeDb(db);
     }
+
+    // Always keep JSON click counter in sync so UI & Admin stats reflect live clicks
+    deal.clicks = (deal.clicks || 0) + 1;
+    db.clicks.unshift({
+      id: clickId,
+      dealId: deal.id,
+      dealTitle: deal.title,
+      store: targetStore,
+      source,
+      timestamp: new Date().toISOString(),
+      referrer,
+    });
+    if (db.clicks.length > 500) {
+      db.clicks = db.clicks.slice(0, 500);
+    }
+    writeDb(db);
   }
 
   const response = NextResponse.redirect(destinationUrl, { status: 302 });

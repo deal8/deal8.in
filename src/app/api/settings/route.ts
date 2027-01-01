@@ -6,7 +6,7 @@ import { isSafeHttpUrl } from "@/lib/validation";
 const ALLOWED_SETTINGS_KEYS = [
   "siteName",
   "amazonTag",
-  "cuelinksPublisherId",
+  "cuelinksId",
   "cuelinksApiKey",
   "telegramChannelUrl",
   "whatsappChannelUrl",
