@@ -382,7 +382,55 @@ export function AdminDashboard({
   const deleteDeal = async (id: string) => {
     if (!confirm("Delete this deal permanently?")) return;
     await fetch(`/api/deals/${id}`, { method: "DELETE" });
+    setSelectedDealIds((prev) => prev.filter((x) => x !== id));
     await loadAllData();
+  };
+
+  const [selectedDealIds, setSelectedDealIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const toggleDealSelect = (id: string) => {
+    setSelectedDealIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const visibleIds = filteredDeals.map((d) => d.id);
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedDealIds.includes(id));
+    if (allSelected) {
+      setSelectedDealIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedDealIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const bulkDeleteDeals = async () => {
+    if (selectedDealIds.length === 0) return;
+    if (
+      !confirm(
+        `Permanently delete ${selectedDealIds.length} selected deal(s)?`
+      )
+    )
+      return;
+    setBulkDeleting(true);
+    try {
+      const res = await fetch("/api/deals", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedDealIds }),
+      });
+      if (res.ok) {
+        const count = selectedDealIds.length;
+        setSelectedDealIds([]);
+        setTgToast(`✓ Deleted ${count} deal(s)`);
+        setTimeout(() => setTgToast(""), 2500);
+        await loadAllData();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const createCollection = async (e: React.FormEvent) => {
@@ -1148,10 +1196,52 @@ export function AdminDashboard({
               </div>
             )}
 
+            {selectedDealIds.length > 0 && (
+              <div className="bg-rose-50 border-b border-rose-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-rose-800">
+                  {selectedDealIds.length} deal(s) selected
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDealIds([])}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkDeleting}
+                    onClick={bulkDeleteDeals}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {bulkDeleting
+                      ? "Deleting..."
+                      : `Delete Selected (${selectedDealIds.length})`}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                   <tr>
+                    <th className="pl-4 pr-2 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible deals"
+                        checked={
+                          filteredDeals.length > 0 &&
+                          filteredDeals.every((d) =>
+                            selectedDealIds.includes(d.id)
+                          )
+                        }
+                        onChange={toggleSelectAllFiltered}
+                        className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                      />
+                    </th>
                     <th className="px-4 py-3">Product</th>
                     <th className="px-4 py-3">Store</th>
                     <th className="px-4 py-3">Price</th>
@@ -1162,7 +1252,21 @@ export function AdminDashboard({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredDeals.map((deal) => (
-                    <tr key={deal.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={deal.id}
+                      className={`hover:bg-slate-50/70 ${
+                        selectedDealIds.includes(deal.id) ? "bg-rose-50/40" : ""
+                      }`}
+                    >
+                      <td className="pl-4 pr-2 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${deal.title}`}
+                          checked={selectedDealIds.includes(deal.id)}
+                          onChange={() => toggleDealSelect(deal.id)}
+                          className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-4 py-3 max-w-xs">
                         <p className="font-semibold text-slate-900 truncate">
                           {deal.title}

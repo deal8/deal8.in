@@ -165,3 +165,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid deal payload" }, { status: 400 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = (await req.json()) as { ids?: unknown };
+    const ids = Array.isArray(body?.ids)
+      ? body.ids.map((id) => String(id).trim()).filter(Boolean)
+      : [];
+
+    if (ids.length === 0) {
+      return NextResponse.json(
+        { error: "Select at least one deal to delete." },
+        { status: 400 }
+      );
+    }
+
+    const idSet = new Set(ids);
+    const db = readDb();
+    const before = db.deals.length;
+    db.deals = db.deals.filter((d) => !idSet.has(d.id));
+    const deletedCount = before - db.deals.length;
+    writeDb(db);
+
+    return NextResponse.json({ ok: true, deletedCount });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to delete selected deals." },
+      { status: 400 }
+    );
+  }
+}
