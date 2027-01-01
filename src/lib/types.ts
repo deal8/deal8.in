@@ -61,6 +61,7 @@ export interface Collection {
   subtitle: string;
   accentColor: string;
   featured: boolean;
+  autoManaged?: boolean;
 }
 
 export interface ClickLog {
@@ -146,6 +147,8 @@ export interface AutomationRunLog {
   telegramSkippedLowQuality: number;
   expiredCount: number;
   removedCount: number;
+  collectionsCreated?: number;
+  collectionsRemoved?: number;
   totalActiveDeals: number;
 }
 

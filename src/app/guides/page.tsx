@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
-import { BUYING_GUIDES, matchDealsForGuide } from "@/lib/guides";
+import { getAllGuides, matchDealsForGuide } from "@/lib/guides";
 import { readDb } from "@/lib/db";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -36,7 +36,7 @@ export default function GuidesIndexPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {BUYING_GUIDES.map((guide) => {
+          {getAllGuides(db.deals).map((guide) => {
             const count = matchDealsForGuide(guide, db.deals).length;
             return (
               <Link

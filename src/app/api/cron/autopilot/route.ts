@@ -16,6 +16,7 @@ import {
   publishDealToTelegram,
 } from "@/lib/telegram";
 import { isSafeHttpUrl } from "@/lib/validation";
+import { syncAutoCollections } from "@/lib/autoContent";
 import { AutomationRunLog, Deal } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -240,6 +241,9 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
+  // 4) Auto-sync smart collections (create when >=2 deals match, delete empty auto collections)
+  const colSync = syncAutoCollections(db);
+
   const totalActiveDeals = db.deals.filter((d) => d.status === "active").length;
   const runLog: AutomationRunLog = {
     id: `run-${Date.now()}`,
@@ -252,6 +256,8 @@ async function runAutopilot(req: NextRequest) {
     telegramSkippedLowQuality,
     expiredCount,
     removedCount,
+    collectionsCreated: colSync.created,
+    collectionsRemoved: colSync.removed,
     totalActiveDeals,
   };
   db.automationLogs = [runLog, ...(Array.isArray(db.automationLogs) ? db.automationLogs : [])].slice(0, 20);
@@ -268,6 +274,8 @@ async function runAutopilot(req: NextRequest) {
     telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
     removedCount,
+    collectionsCreated: colSync.created,
+    collectionsRemoved: colSync.removed,
     totalActiveDeals,
     runLog,
   });

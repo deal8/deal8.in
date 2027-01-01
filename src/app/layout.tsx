@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://deal8.in"),
   alternates: {
     canonical: "/",
+    types: {
+      "application/rss+xml": "https://deal8.in/feed.xml",
+    },
   },
   title: {
     default: "deal8.in — Verified Daily Deals, Price Drops & Curated Finds",
