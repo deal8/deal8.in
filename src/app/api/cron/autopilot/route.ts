@@ -43,6 +43,17 @@ interface CuelinksOffer {
   store_name?: string;
 }
 
+function safeIntParam(
+  raw: string | null,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(n)));
+}
+
 async function runAutopilot(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization");
@@ -56,26 +67,16 @@ async function runAutopilot(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const expireDays = Math.min(
-    90,
-    Math.max(1, Number(req.nextUrl.searchParams.get("expireDays") || 7))
+  const expireDays = safeIntParam(req.nextUrl.searchParams.get("expireDays"), 7, 1, 90);
+  const removeDays = safeIntParam(
+    req.nextUrl.searchParams.get("removeDays"),
+    14,
+    expireDays,
+    180
   );
-  const removeDays = Math.min(
-    180,
-    Math.max(expireDays, Number(req.nextUrl.searchParams.get("removeDays") || 14))
-  );
-  const maxImport = Math.min(
-    20,
-    Math.max(0, Number(req.nextUrl.searchParams.get("limit") || 12))
-  );
-  const pagesToScan = Math.min(
-    5,
-    Math.max(1, Number(req.nextUrl.searchParams.get("pages") || 3))
-  );
-  const maxTgPosts = Math.min(
-    5,
-    Math.max(0, Number(req.nextUrl.searchParams.get("tgLimit") || 2))
-  );
+  const maxImport = safeIntParam(req.nextUrl.searchParams.get("limit"), 12, 0, 20);
+  const pagesToScan = safeIntParam(req.nextUrl.searchParams.get("pages"), 3, 1, 5);
+  const maxTgPosts = safeIntParam(req.nextUrl.searchParams.get("tgLimit"), 2, 0, 5);
 
   const db = readDb();
   const now = new Date();
@@ -307,11 +308,16 @@ async function runAutopilot(req: NextRequest) {
       const existingNorm = new Set(
         db.deals.map((d) => normalizeProductUrl(d.primaryUrl))
       );
+      const existingTitlesRss = new Set(
+        db.deals.map((d) => d.title.toLowerCase())
+      );
       const freshRss = rssCandidates.filter((c) => {
         if (!isLikelyProductUrl(c.productUrl)) return false;
         const n = normalizeProductUrl(c.productUrl);
-        if (existingNorm.has(n)) return false;
+        const t = c.title.toLowerCase().trim();
+        if (existingNorm.has(n) || (t && existingTitlesRss.has(t))) return false;
         existingNorm.add(n);
+        if (t) existingTitlesRss.add(t);
         return true;
       });
 

@@ -27,6 +27,8 @@ const STRIP_PARAMS = [
   "pf_rd_p",
 ];
 
+const STRIP_PARAMS_SET = new Set(STRIP_PARAMS);
+
 const SUPPORTED_STORE_HOSTS = [
   "amazon.in",
   "flipkart.com",
@@ -56,8 +58,10 @@ export function stripThirdPartyAffiliateTags(rawUrl: string): string {
         return stripThirdPartyAffiliateTags(inner);
       }
     }
-    for (const p of STRIP_PARAMS) {
-      u.searchParams.delete(p);
+    for (const key of Array.from(u.searchParams.keys())) {
+      if (STRIP_PARAMS_SET.has(key.toLowerCase())) {
+        u.searchParams.delete(key);
+      }
     }
     return u.toString();
   } catch {
