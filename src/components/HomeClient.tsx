@@ -5,11 +5,19 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
+  Dumbbell,
+  Headphones,
+  Home as HomeIcon,
+  LayoutGrid,
   Loader2,
   ShieldCheck,
+  Shirt,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   TrendingDown,
+  Wand2,
+  X,
 } from "lucide-react";
 import { CategoryName, Collection, Deal, StoreName } from "@/lib/types";
 import { useSavedDeals } from "@/lib/savedDeals";
@@ -49,6 +57,21 @@ const CATEGORIES: ("All" | CategoryName)[] = [
   "Home & Kitchen",
   "Beauty & Grooming",
   "Fitness",
+];
+
+const CATEGORY_ITEMS: {
+  key: "All" | CategoryName;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  tone: string;
+}[] = [
+  { key: "All", label: "All Deals", Icon: LayoutGrid, tone: "bg-orange-50 text-orange-600" },
+  { key: "Tech & Gadgets", label: "Tech", Icon: Smartphone, tone: "bg-sky-50 text-sky-600" },
+  { key: "Audio", label: "Audio", Icon: Headphones, tone: "bg-indigo-50 text-indigo-600" },
+  { key: "Fashion", label: "Fashion", Icon: Shirt, tone: "bg-pink-50 text-pink-600" },
+  { key: "Home & Kitchen", label: "Home", Icon: HomeIcon, tone: "bg-amber-50 text-amber-600" },
+  { key: "Beauty & Grooming", label: "Beauty", Icon: Wand2, tone: "bg-fuchsia-50 text-fuchsia-600" },
+  { key: "Fitness", label: "Fitness", Icon: Dumbbell, tone: "bg-emerald-50 text-emerald-600" },
 ];
 
 type BudgetFilter = "all" | "under499" | "under999" | "under1999" | "off50";
@@ -298,6 +321,44 @@ export function HomeClient({
           </>
         )}
 
+        {/* Flipkart-Style Visual Category Strip */}
+        {!activeCollection && (
+          <section className="bg-white rounded-2xl border border-slate-200/90 px-2.5 sm:px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar sm:justify-around">
+              {CATEGORY_ITEMS.map(({ key, label, Icon, tone }) => {
+                const active = selectedCategory === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSelectedCategory(key)}
+                    className={`flex flex-col items-center gap-1.5 min-w-[66px] sm:min-w-[84px] py-1.5 px-2 rounded-xl transition shrink-0 ${
+                      active
+                        ? "bg-orange-50 ring-1 ring-orange-300"
+                        : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <div
+                      className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center transition ${
+                        active ? "bg-orange-500 text-white shadow-xs" : tone
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span
+                      className={`text-[11px] sm:text-xs font-bold whitespace-nowrap ${
+                        active ? "text-orange-700" : "text-slate-700"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Filter Bar */}
         <section className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
@@ -398,10 +459,68 @@ export function HomeClient({
                 }}
                 className="text-xs font-semibold text-rose-600 hover:underline whitespace-nowrap ml-auto shrink-0 pl-2"
               >
-                Clear Filters
+                Clear All
               </button>
             )}
           </div>
+
+          {/* Active Filter Chips */}
+          {(selectedStore !== initialStoreFilter ||
+            selectedCategory !== "All" ||
+            budgetFilter !== "all" ||
+            savedOnly ||
+            searchQuery) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                Active:
+              </span>
+              {selectedStore !== initialStoreFilter && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedStore(initialStoreFilter)}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold"
+                >
+                  {selectedStore} <X className="w-3 h-3" />
+                </button>
+              )}
+              {selectedCategory !== "All" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("All")}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-600 text-white text-[11px] font-semibold"
+                >
+                  {selectedCategory} <X className="w-3 h-3" />
+                </button>
+              )}
+              {budgetFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setBudgetFilter("all")}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold"
+                >
+                  {budgetFilter} <X className="w-3 h-3" />
+                </button>
+              )}
+              {savedOnly && (
+                <button
+                  type="button"
+                  onClick={() => setSavedOnly(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-semibold"
+                >
+                  Saved <X className="w-3 h-3" />
+                </button>
+              )}
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[11px] font-semibold"
+                >
+                  &ldquo;{searchQuery}&rdquo; <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Deals Grid */}

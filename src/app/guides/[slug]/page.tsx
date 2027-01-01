@@ -24,6 +24,14 @@ export async function generateMetadata({
   return {
     title: `${guide.title} — deal8.in`,
     description: guide.subtitle,
+    keywords: [
+      guide.title,
+      ...(guide.keywords || []),
+      guide.category || "online deals India",
+      guide.store ? `${guide.store} deals` : "best deals India",
+      "verified price drops",
+      "deal8.in",
+    ],
     alternates: {
       canonical: `/guides/${guide.slug}`,
     },
@@ -32,6 +40,11 @@ export async function generateMetadata({
       description: guide.subtitle,
       url: `https://deal8.in/guides/${guide.slug}`,
       type: "article",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${guide.title} — deal8.in`,
+      description: guide.subtitle,
     },
   };
 }
@@ -136,6 +149,65 @@ export default async function GuideDetailPage({
             </ul>
           </div>
         </header>
+
+        {/* Quick Comparison Table for Users & Google Featured Snippets */}
+        {matchedDeals.length > 0 && (
+          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                Quick Price Comparison Table
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 text-[10px] sm:text-xs uppercase text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th className="px-3 sm:px-4 py-2.5">#</th>
+                    <th className="px-3 sm:px-4 py-2.5">Product</th>
+                    <th className="px-3 sm:px-4 py-2.5">Store</th>
+                    <th className="px-3 sm:px-4 py-2.5">Price</th>
+                    <th className="px-3 sm:px-4 py-2.5">Off</th>
+                    <th className="px-3 sm:px-4 py-2.5">Score</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {matchedDeals.slice(0, 8).map((deal, idx) => {
+                    const sc = computeDealScore(deal);
+                    return (
+                      <tr key={deal.id} className="hover:bg-slate-50/70">
+                        <td className="px-3 sm:px-4 py-2.5 font-bold text-orange-600">
+                          {idx + 1}
+                        </td>
+                        <td className="px-3 sm:px-4 py-2.5 max-w-[200px] sm:max-w-xs">
+                          <Link
+                            href={`/deal/${deal.slug}`}
+                            className="font-semibold text-slate-900 hover:text-orange-600 line-clamp-1"
+                          >
+                            {deal.title}
+                          </Link>
+                        </td>
+                        <td className="px-3 sm:px-4 py-2.5 whitespace-nowrap">
+                          {deal.primaryStore}
+                        </td>
+                        <td className="px-3 sm:px-4 py-2.5 font-bold whitespace-nowrap">
+                          {formatINR(deal.dealPrice)}
+                        </td>
+                        <td className="px-3 sm:px-4 py-2.5 font-bold text-emerald-600 whitespace-nowrap">
+                          {deal.discountPercent}%
+                        </td>
+                        <td className="px-3 sm:px-4 py-2.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${sc.colorClass}`}>
+                            {sc.score}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
         <section className="space-y-4">
           <h2 className="text-lg font-extrabold text-slate-900">
