@@ -79,7 +79,7 @@ export function DealDetailClient({
   };
 
   return (
-    <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-10">
+    <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 space-y-6 sm:space-y-10">
       <div className="flex items-center justify-between gap-4">
         <Link
           href="/"
@@ -96,7 +96,7 @@ export function DealDetailClient({
       <section className="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 sm:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5">
-            <div className="relative aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
+            <div className="relative aspect-[4/3] sm:aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
               <img
                 src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
@@ -323,7 +323,7 @@ export function DealDetailClient({
           <h2 className="text-lg font-extrabold text-slate-900">
             Similar Deals You Might Like
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
             {relatedDeals.map((d) => (
               <DealCard
                 key={d.id}
@@ -334,6 +334,36 @@ export function DealDetailClient({
           </div>
         </section>
       )}
+
+      {/* Sticky Mobile Conversion Buy Bar */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-slate-900 leading-none">
+                {formatINR(deal.dealPrice)}
+              </span>
+              {deal.discountPercent > 0 && (
+                <span className="text-[11px] font-bold text-emerald-600">
+                  {deal.discountPercent}% OFF
+                </span>
+              )}
+            </div>
+            <p className="text-[10px] text-slate-500 truncate mt-0.5">
+              On {deal.primaryStore}
+            </p>
+          </div>
+          <a
+            href={`/go/${deal.slug}`}
+            target="_blank"
+            rel="nofollow sponsored noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-sm shrink-0 transition"
+          >
+            <span>Grab Deal</span>
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      </div>
 
       <DealModal deal={modalDeal} onClose={() => setModalDeal(null)} />
     </main>

@@ -90,7 +90,7 @@ export function Navbar({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search earbuds, sneakers, Amazon..."
-                className="w-full pl-9 pr-9 py-2 text-sm bg-slate-100 border border-slate-200/70 focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100 rounded-xl outline-none transition"
+                className="w-full pl-9 pr-9 py-2 text-base sm:text-sm bg-slate-100 border border-slate-200/70 focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100 rounded-xl outline-none transition"
               />
               {searchQuery && (
                 <button

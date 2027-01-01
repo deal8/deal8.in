@@ -225,22 +225,22 @@ export function HomeClient({
           </section>
         ) : (
           <>
-            <section className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white p-5 sm:p-9 lg:p-10 relative overflow-hidden shadow-lg shadow-slate-900/10">
+            <section className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white p-4 sm:p-9 lg:p-10 relative overflow-hidden shadow-lg shadow-slate-900/10">
               <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-orange-500/20 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
                 <div className="lg:col-span-8">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-xs font-semibold mb-4">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-[11px] sm:text-xs font-semibold mb-2.5 sm:mb-4">
                     <TrendingDown className="w-3.5 h-3.5" />
                     <span>Handpicked Price Drops • Updated Hourly</span>
                   </div>
-                  <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight mb-3">
+                  <h1 className="text-xl sm:text-4xl font-extrabold tracking-tight leading-snug sm:leading-tight mb-2 sm:mb-3">
                     Today&apos;s Best Verified Deals Across{" "}
                     <span className="text-orange-400">
                       Amazon, Flipkart &amp; Myntra
                     </span>
                   </h1>
-                  <p className="text-slate-300 text-sm sm:text-base mb-5">
+                  <p className="text-slate-300 text-xs sm:text-base mb-3.5 sm:mb-5">
                     No fake MRPs, no expired clutter. Direct multi-store links
                     so you always get the lowest live price.
                   </p>
@@ -484,12 +484,12 @@ export function HomeClient({
                 Curated Collections
               </h2>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="flex overflow-x-auto no-scrollbar gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4">
               {collections.map((col) => (
                 <Link
                   key={col.id}
                   href={`/collections/${col.slug}`}
-                  className={`group rounded-2xl p-4 bg-gradient-to-br ${col.accentColor} text-white shadow-xs hover:shadow-md transition flex flex-col justify-between min-h-[104px]`}
+                  className={`group rounded-2xl p-4 bg-gradient-to-br ${col.accentColor} text-white shadow-xs hover:shadow-md transition flex flex-col justify-between min-h-[104px] min-w-[235px] sm:min-w-0 shrink-0 sm:shrink`}
                 >
                   <div>
                     <h3 className="font-bold text-sm sm:text-base leading-snug">

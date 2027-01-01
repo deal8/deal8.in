@@ -68,14 +68,14 @@ export function DealModal({ deal, onClose }: DealModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200"
+        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[88vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 bg-white/95 backdrop-blur px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 z-10">
+        <div className="sticky top-0 bg-white/95 backdrop-blur px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-4 z-10">
           <div className="flex items-center gap-2">
             <StoreBadge store={deal.primaryStore} />
             <span className="text-xs text-slate-500">
@@ -91,7 +91,7 @@ export function DealModal({ deal, onClose }: DealModalProps) {
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-5">
             <div className="sm:col-span-2 aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
               <img

@@ -57,7 +57,7 @@ export function DealFinderBar() {
   };
 
   return (
-    <div className="mt-6 space-y-4">
+    <div className="mt-4 sm:mt-6 space-y-3 sm:space-y-4">
       <form
         toolname="search_deal8_deals"
         tooldescription="Find verified Indian e-commerce deals on deal8.in by product keyword or budget in INR"
@@ -65,7 +65,7 @@ export function DealFinderBar() {
           e.preventDefault();
           runFinder(query);
         }}
-        className="bg-white/10 backdrop-blur border border-white/20 rounded-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+        className="bg-white/10 backdrop-blur border border-white/20 rounded-2xl p-1.5 sm:p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
       >
         <div className="flex items-center gap-2 flex-1 px-2">
           <Sparkles className="w-4 h-4 text-orange-400 shrink-0" />
@@ -74,14 +74,14 @@ export function DealFinderBar() {
             name="query"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask AI Finder: e.g. 'Best earbuds under 1500 for gym'..."
-            className="w-full bg-transparent text-white placeholder:text-slate-300 text-sm outline-none py-1.5"
+            placeholder="Ask AI Finder: 'earbuds under 1500'..."
+            className="w-full bg-transparent text-white placeholder:text-slate-300 text-base sm:text-sm outline-none py-1.5"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold transition inline-flex items-center justify-center gap-1.5 shrink-0"
+          className="px-4 py-2 sm:py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold transition inline-flex items-center justify-center gap-1.5 shrink-0"
         >
           {loading ? (
             <>
@@ -93,14 +93,14 @@ export function DealFinderBar() {
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] text-slate-400 font-medium">Try:</span>
+      <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-2">
+        <span className="text-[11px] text-slate-400 font-medium shrink-0">Try:</span>
         {QUICK_PROMPTS.map((prompt) => (
           <button
             key={prompt}
             type="button"
             onClick={() => runFinder(prompt)}
-            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-medium transition"
+            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-medium whitespace-nowrap shrink-0 transition"
           >
             {prompt}
           </button>
