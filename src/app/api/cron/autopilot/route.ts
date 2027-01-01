@@ -118,50 +118,26 @@ async function runAutopilot(req: NextRequest) {
   let nextPage = startPage;
 
   const rssFeeds = getConfiguredRssFeeds();
-  const sourceParam = (req.nextUrl.searchParams.get("source") || "auto").toLowerCase();
+  const sourceParam = (req.nextUrl.searchParams.get("source") || "cuelinks").toLowerCase();
   let runCuelinks = true;
-  let runRss = rssFeeds.length > 0;
-  let activeSource: "cuelinks" | "rss" | "both" = "both";
+  let runRss = false;
+  let activeSource: "cuelinks" | "rss" | "both" = "cuelinks";
 
-  if (sourceParam === "cuelinks") {
-    runCuelinks = true;
-    runRss = false;
-    activeSource = "cuelinks";
-  } else if (sourceParam === "rss") {
-    runCuelinks = false;
-    runRss = rssFeeds.length > 0;
-    activeSource = "rss";
-  } else if (sourceParam === "both") {
-    runCuelinks = true;
-    runRss = rssFeeds.length > 0;
-    activeSource = "both";
-  } else if (rssFeeds.length > 0 && apiKey) {
-    // Default "auto" mode: cleanly alternate Cuelinks <-> RSS on each hourly cron run
-    const last = db.lastAutopilotSource || "rss";
-    if (last === "cuelinks") {
-      runCuelinks = false;
-      runRss = true;
-      activeSource = "rss";
-    } else {
-      runCuelinks = true;
-      runRss = false;
-      activeSource = "cuelinks";
-    }
-  } else if (rssFeeds.length > 0 && !apiKey) {
+  if (sourceParam === "rss" && rssFeeds.length > 0) {
     runCuelinks = false;
     runRss = true;
     activeSource = "rss";
-  } else {
+  } else if (sourceParam === "both" && rssFeeds.length > 0) {
     runCuelinks = true;
-    runRss = false;
-    activeSource = "cuelinks";
+    runRss = true;
+    activeSource = "both";
   }
 
   const cuelinksLimit =
     runCuelinks && runRss ? Math.ceil(maxImport / 2) : runCuelinks ? maxImport : 0;
 
   if (!runCuelinks) {
-    cuelinksStatus = apiKey ? "skipped_alternating" : "skipped_no_api_key";
+    cuelinksStatus = apiKey ? "skipped_manual_rss" : "skipped_no_api_key";
   }
 
   if (runCuelinks && apiKey && cuelinksLimit > 0) {
@@ -348,11 +324,7 @@ async function runAutopilot(req: NextRequest) {
 
   // 2b) Optional Public Deal RSS Feeds (Amazon / Flipkart / Myntra / Ajio / Nykaa)
   // Strips third-party affiliate tags so deal8.in attaches the owner's own tag on /go/[slug]
-  let rssStatus: string = !runRss
-    ? rssFeeds.length > 0
-      ? "skipped_alternating"
-      : "disabled"
-    : "ok";
+  let rssStatus: string = runRss ? "ok" : "disabled";
   if (runRss && rssFeeds.length > 0 && newlyImported.length < maxImport) {
     try {
       const rssCandidates = await fetchRssCandidates(rssFeeds, 10);
