@@ -110,7 +110,11 @@ async function runAutopilot(req: NextRequest) {
   let pagesScanned = 0;
   let nextPage = startPage;
 
-  if (apiKey && maxImport > 0) {
+  const rssFeeds = getConfiguredRssFeeds();
+  const cuelinksLimit =
+    rssFeeds.length > 0 ? Math.ceil(maxImport / 2) : maxImport;
+
+  if (apiKey && cuelinksLimit > 0) {
     try {
       const collectedOffers: CuelinksOffer[] = [];
       let reachedEnd = false;
@@ -196,7 +200,7 @@ async function runAutopilot(req: NextRequest) {
         // Fetch merchant pages in parallel batches with a hard 18s time budget
         // so Hostinger & cron-job.org never hit a 30s gateway timeout!
         for (let b = 0; b < eligibleOffers.length; b += OFFER_BATCH_SIZE) {
-          if (newlyImported.length >= maxImport) break;
+          if (newlyImported.length >= cuelinksLimit) break;
           if (Date.now() - scanStartMs >= OFFER_SCAN_TIME_BUDGET_MS) break;
 
           const batch = eligibleOffers.slice(b, b + OFFER_BATCH_SIZE);
@@ -210,7 +214,7 @@ async function runAutopilot(req: NextRequest) {
           );
 
           for (const { item: { offer, rawTitle, targetUrl, sourceUrl }, draft } of drafts) {
-            if (newlyImported.length >= maxImport) break;
+            if (newlyImported.length >= cuelinksLimit) break;
 
             const offerImg = String(offer.image_url || "").trim();
             const bestImage =
@@ -293,7 +297,6 @@ async function runAutopilot(req: NextRequest) {
 
   // 2b) Optional Public Deal RSS Feeds (Amazon / Flipkart / Myntra / Ajio / Nykaa)
   // Strips third-party affiliate tags so deal8.in attaches the owner's own tag on /go/[slug]
-  const rssFeeds = getConfiguredRssFeeds();
   let rssStatus: string = rssFeeds.length > 0 ? "ok" : "disabled";
   if (rssFeeds.length > 0 && newlyImported.length < maxImport) {
     try {
