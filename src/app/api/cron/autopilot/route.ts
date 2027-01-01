@@ -16,7 +16,7 @@ import {
   publishDealToTelegram,
 } from "@/lib/telegram";
 import { isSafeHttpUrl } from "@/lib/validation";
-import { Deal } from "@/lib/types";
+import { AutomationRunLog, Deal } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -240,9 +240,22 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
-  if (expiredCount > 0 || removedCount > 0 || newlyImported.length > 0 || telegramPosted > 0) {
-    writeDb(db);
-  }
+  const totalActiveDeals = db.deals.filter((d) => d.status === "active").length;
+  const runLog: AutomationRunLog = {
+    id: `run-${Date.now()}`,
+    timestamp: nowIso,
+    trigger: isAdmin && !isCronAuth ? "admin" : "cron",
+    cuelinksStatus,
+    importedCount: newlyImported.length,
+    skippedIncomplete,
+    telegramPosted,
+    telegramSkippedLowQuality,
+    expiredCount,
+    removedCount,
+    totalActiveDeals,
+  };
+  db.automationLogs = [runLog, ...(Array.isArray(db.automationLogs) ? db.automationLogs : [])].slice(0, 20);
+  writeDb(db);
 
   return NextResponse.json({
     ok: true,
@@ -255,7 +268,8 @@ async function runAutopilot(req: NextRequest) {
     telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
     removedCount,
-    totalActiveDeals: db.deals.filter((d) => d.status === "active").length,
+    totalActiveDeals,
+    runLog,
   });
 }
 

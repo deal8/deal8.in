@@ -67,6 +67,9 @@ export function readDb(): DatabaseSchema {
       ruesPrimeInstalls: Array.isArray(parsed.ruesPrimeInstalls)
         ? parsed.ruesPrimeInstalls
         : [],
+      automationLogs: Array.isArray(parsed.automationLogs)
+        ? parsed.automationLogs
+        : [],
     };
     globalForDb.__deal8DbCache = normalized;
     return normalized;
@@ -75,6 +78,7 @@ export function readDb(): DatabaseSchema {
       ...INITIAL_DB,
       ruesPrime: { ...DEFAULT_RUES_PRIME_CONFIG },
       ruesPrimeInstalls: [],
+      automationLogs: [],
     };
   }
 }

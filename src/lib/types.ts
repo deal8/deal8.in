@@ -135,6 +135,20 @@ export interface RuesPrimeInstall {
   lastSeen: string;
 }
 
+export interface AutomationRunLog {
+  id: string;
+  timestamp: string;
+  trigger: "admin" | "cron";
+  cuelinksStatus: string;
+  importedCount: number;
+  skippedIncomplete: number;
+  telegramPosted: number;
+  telegramSkippedLowQuality: number;
+  expiredCount: number;
+  removedCount: number;
+  totalActiveDeals: number;
+}
+
 export interface DatabaseSchema {
   deals: Deal[];
   collections: Collection[];
@@ -144,4 +158,5 @@ export interface DatabaseSchema {
   settings: SiteSettings;
   ruesPrime?: RuesPrimeConfig;
   ruesPrimeInstalls?: RuesPrimeInstall[];
+  automationLogs?: AutomationRunLog[];
 }
