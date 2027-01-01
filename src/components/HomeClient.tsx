@@ -23,7 +23,7 @@ import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { DealCard } from "./DealCard";
 import { DealModal } from "./DealModal";
-import { DealFinderBar } from "./DealFinderBar";
+import { HeroDealCarousel } from "./HeroDealCarousel";
 import { AlertSubscribeBox } from "./AlertSubscribeBox";
 import { ScrollToTop } from "./ScrollToTop";
 
@@ -311,25 +311,8 @@ export function HomeClient({
             </p>
           </section>
         ) : (
-          /* Clean Slim Marketplace Promo Banner (replaces giant SaaS wall!) */
-          <section className="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-4 sm:p-6 relative overflow-hidden shadow-sm">
-            <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-orange-500/20 blur-3xl" />
-            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="max-w-xl">
-                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-snug">
-                  Verified Daily Deals &amp; Price Drops{" "}
-                  <span className="text-orange-400">Across India</span>
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                  Real discounts checked automatically every 2 hours. Direct
-                  links to Amazon, Flipkart, Myntra &amp; top D2C stores.
-                </p>
-              </div>
-              <div className="w-full lg:max-w-lg">
-                <DealFinderBar />
-              </div>
-            </div>
-          </section>
+          /* Flipkart / Amazon-Style Auto-Rotating Spotlight Deals Carousel */
+          <HeroDealCarousel deals={deals.length > 0 ? deals : initialDeals} />
         )}
 
         {/* Main White Deals Shelf (Exact Amazon / Flipkart Marketplace Layout!) */}
