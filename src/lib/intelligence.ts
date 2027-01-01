@@ -292,8 +292,12 @@ export function isLikelyProductUrl(rawUrl: string): boolean {
     const u = new URL(rawUrl);
     const p = u.pathname.toLowerCase().replace(/\/+$/, "");
     if (!p || p === "/") return false;
-    // Reject obvious store homepages, generic category/collection/sale landing pages
-    if (/^\/(collections?|categor(?:y|ies)|pages?|blogs?|sale|offers?|brand|brands|store|all|new-arrivals|bestsellers?)(\/[^/]+)?$/i.test(p)) {
+    // Reject obvious store homepages, generic category/collection/sale/account landing pages
+    if (
+      /^\/(collections?|categor(?:y|ies)|pages?|blogs?|sale|offers?|brand|brands|store|all|new-arrivals|bestsellers?|search|cart|checkout|login|signin|signup|account|wishlist|about|contact|faq|privacy|terms|help|track-order|policies)(\/[^/]+)?$/i.test(
+        p
+      )
+    ) {
       // Allow /collections/<x>/products/<handle>
       if (!/\/products?\//i.test(p)) return false;
     }
@@ -812,7 +816,12 @@ export async function extractDealFromUrl(
             }
             if (v0?.compare_at_price) {
               const mrp = Math.round(Number(v0.compare_at_price));
-              if (Number.isFinite(mrp) && mrp > (estimatedPrice || 0) && mrp < 500000) {
+              if (
+                Number.isFinite(mrp) &&
+                mrp > (estimatedPrice || 0) &&
+                mrp < 500000 &&
+                (!estimatedPrice || mrp <= estimatedPrice * 12)
+              ) {
                 estimatedOriginalPrice = mrp;
               }
             }
@@ -892,7 +901,13 @@ export async function extractDealFromUrl(
       }
 
       if (!estimatedOriginalPrice) {
-        if (ld.originalPrice && ld.originalPrice > (estimatedPrice || 0) && ld.originalPrice < 500000) {
+        const maxSaneMrp = estimatedPrice ? estimatedPrice * 12 : 500000;
+        if (
+          ld.originalPrice &&
+          ld.originalPrice > (estimatedPrice || 0) &&
+          ld.originalPrice < 500000 &&
+          ld.originalPrice <= maxSaneMrp
+        ) {
           estimatedOriginalPrice = ld.originalPrice;
         } else {
           const mrpMatch = html.match(
@@ -900,7 +915,11 @@ export async function extractDealFromUrl(
           );
           if (mrpMatch?.[1]) {
             const mrp = Math.round(Number(mrpMatch[1].replace(/,/g, "")));
-            if (mrp > (estimatedPrice || 0) && mrp < 500000) {
+            if (
+              mrp > (estimatedPrice || 0) &&
+              mrp < 500000 &&
+              mrp <= maxSaneMrp
+            ) {
               estimatedOriginalPrice = mrp;
             }
           }

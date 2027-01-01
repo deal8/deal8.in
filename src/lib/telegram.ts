@@ -20,6 +20,14 @@ const FALLBACK_IMAGE_PATTERNS = [
   "whatsapp-thumbnail",
   "website-sharing",
   "open-graph",
+  "default-og",
+  "placeholder",
+  "no-image",
+  "noimage",
+  "favicon",
+  "/logo",
+  "logo.",
+  ".svg",
 ];
 
 export function isRealProductImage(url: string | undefined): boolean {
