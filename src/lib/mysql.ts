@@ -64,8 +64,14 @@ export async function ensureMySqlSchema(): Promise<void> {
       const sql = fs.readFileSync(schemaPath, "utf-8");
       const statements = sql
         .split(/;\s*(?:\r?\n|$)/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0 && !s.startsWith("--"));
+        .map((s) =>
+          s
+            .split(/\r?\n/)
+            .filter((line) => !line.trim().startsWith("--"))
+            .join("\n")
+            .trim()
+        )
+        .filter((s) => s.length > 0);
 
       const pool = getMySqlPool();
       for (const stmt of statements) {

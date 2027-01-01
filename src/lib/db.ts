@@ -33,6 +33,7 @@ export const DEFAULT_RUES_PRIME_CONFIG: RuesPrimeConfig = {
 
 const globalForDb = globalThis as unknown as {
   __deal8DbCache?: DatabaseSchema | null;
+  __deal8DbMtimeMs?: number | null;
 };
 
 function ensureDbFile(): void {
@@ -45,11 +46,22 @@ function ensureDbFile(): void {
 }
 
 export function readDb(): DatabaseSchema {
-  if (globalForDb.__deal8DbCache) {
+  ensureDbFile();
+  let currentMtime: number | null = null;
+  try {
+    currentMtime = fs.statSync(DB_PATH).mtimeMs;
+  } catch {
+    currentMtime = null;
+  }
+
+  if (
+    globalForDb.__deal8DbCache &&
+    currentMtime !== null &&
+    globalForDb.__deal8DbMtimeMs === currentMtime
+  ) {
     return globalForDb.__deal8DbCache;
   }
 
-  ensureDbFile();
   try {
     const raw = fs.readFileSync(DB_PATH, "utf-8");
     const parsed = JSON.parse(raw) as DatabaseSchema;
@@ -76,6 +88,7 @@ export function readDb(): DatabaseSchema {
           : 1,
     };
     globalForDb.__deal8DbCache = normalized;
+    globalForDb.__deal8DbMtimeMs = currentMtime;
     return normalized;
   } catch {
     return {
@@ -97,6 +110,11 @@ export function writeDb(data: DatabaseSchema): void {
     fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
     fs.renameSync(tmpPath, DB_PATH);
     globalForDb.__deal8DbCache = data;
+    try {
+      globalForDb.__deal8DbMtimeMs = fs.statSync(DB_PATH).mtimeMs;
+    } catch {
+      globalForDb.__deal8DbMtimeMs = null;
+    }
   } catch (err) {
     try {
       if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);

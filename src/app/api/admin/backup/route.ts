@@ -54,8 +54,10 @@ export async function POST(req: NextRequest) {
         ? body.automationLogs
         : current.automationLogs,
       cuelinksNextPage:
-        typeof body.cuelinksNextPage === "number" && body.cuelinksNextPage >= 1
-          ? body.cuelinksNextPage
+        typeof body.cuelinksNextPage === "number" &&
+        Number.isFinite(body.cuelinksNextPage) &&
+        body.cuelinksNextPage >= 1
+          ? Math.floor(body.cuelinksNextPage)
           : current.cuelinksNextPage,
     });
 
