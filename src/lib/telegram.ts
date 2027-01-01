@@ -323,3 +323,97 @@ export function extractFirstUrl(text: string): string | null {
   if (!m) return null;
   return m[0].replace(/[.,;!?]+$/, "");
 }
+
+/**
+ * Returns a stable Sunday-date key (YYYY-MM-DD in IST) when inside the
+ * weekly recap window (Sunday 6:00 PM – 9:59 PM IST), otherwise null.
+ */
+export function getWeeklyRecapKeyIST(now: Date = new Date()): string | null {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+  }).format(now);
+  const hourRaw = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "numeric",
+      hour12: false,
+    }).format(now)
+  );
+  const hour = hourRaw === 24 ? 0 : hourRaw;
+  if (weekday !== "Sun" || hour < 18 || hour > 21) return null;
+
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+/**
+ * Posts a once-a-week "Top 5 Verified Drops" roundup to Telegram on Sunday evening.
+ */
+export async function publishWeeklyRecapToTelegram(
+  deals: Deal[],
+  settings?: SiteSettings
+): Promise<TelegramPublishResult> {
+  const { botToken, chatId } = getTelegramCredentials(settings);
+  if (!botToken || !chatId) {
+    return { ok: false, skipped: true, error: "Telegram not configured." };
+  }
+
+  const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const top5 = deals
+    .filter((d) => {
+      if (d.status !== "active") return false;
+      if (!isRealProductImage(d.imageUrl)) return false;
+      if (d.originalPrice <= d.dealPrice || d.dealPrice < TELEGRAM_MIN_PRICE_INR) return false;
+      if (TELEGRAM_LOW_DEMAND_PATTERN.test(d.title)) return false;
+      const t = Date.parse(d.createdAt || d.updatedAt);
+      return Number.isFinite(t) && t >= weekAgoMs;
+    })
+    .sort(
+      (a, b) =>
+        computeTelegramDemandScore(b) +
+        computeDealScore(b).score -
+        (computeTelegramDemandScore(a) + computeDealScore(a).score)
+    )
+    .slice(0, 5);
+
+  if (top5.length < 3) {
+    return { ok: false, skipped: true, error: "Not enough deals for weekly recap." };
+  }
+
+  const lines = top5.map((d, i) => {
+    const title = escapeHtml(d.title.slice(0, 62));
+    const goUrl = `https://deal8.in/go/${d.slug}?src=telegram_recap`;
+    return `${i + 1}. <b><a href="${goUrl}">${title}</a></b>\n   💰 ${formatINR(d.dealPrice)} (${d.discountPercent}% OFF • ${escapeHtml(d.primaryStore)})`;
+  });
+
+  const text = `🏆 <b>Top ${top5.length} Verified Deals This Week — deal8.in</b>\n\n${lines.join("\n\n")}\n\n🌐 Browse all live deals &amp; guides: https://deal8.in/guides`;
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const json = (await res.json()) as { ok?: boolean; description?: string };
+    if (!res.ok || !json.ok) {
+      return { ok: false, error: json.description || "Telegram rejected weekly recap." };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to send weekly recap.",
+    };
+  }
+}

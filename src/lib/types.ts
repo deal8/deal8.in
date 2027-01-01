@@ -164,4 +164,5 @@ export interface DatabaseSchema {
   automationLogs?: AutomationRunLog[];
   cuelinksNextPage?: number;
   lastAutopilotSource?: "cuelinks" | "rss";
+  lastWeeklyRecapKey?: string;
 }

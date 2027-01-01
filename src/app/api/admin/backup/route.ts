@@ -63,6 +63,10 @@ export async function POST(req: NextRequest) {
         body.lastAutopilotSource === "rss" || body.lastAutopilotSource === "cuelinks"
           ? body.lastAutopilotSource
           : current.lastAutopilotSource,
+      lastWeeklyRecapKey:
+        typeof body.lastWeeklyRecapKey === "string"
+          ? body.lastWeeklyRecapKey
+          : current.lastWeeklyRecapKey,
     });
 
     return NextResponse.json({

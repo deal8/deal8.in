@@ -16,9 +16,11 @@ import {
   computeTelegramDemandScore,
   countTelegramPostsLast24h,
   evaluateTelegramWorthiness,
+  getWeeklyRecapKeyIST,
   isRealProductImage,
   isTelegramQuietHoursIST,
   publishDealToTelegram,
+  publishWeeklyRecapToTelegram,
 } from "@/lib/telegram";
 import { isSafeHttpUrl } from "@/lib/validation";
 import { syncAutoCollections } from "@/lib/autoContent";
@@ -498,6 +500,17 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
+  // 3b) Sunday evening once-a-week "Top 5 Verified Drops" Telegram recap
+  let weeklyRecapPosted = false;
+  const recapKey = getWeeklyRecapKeyIST(now);
+  if (recapKey && db.lastWeeklyRecapKey !== recapKey) {
+    const recapRes = await publishWeeklyRecapToTelegram(db.deals, db.settings);
+    if (recapRes.ok) {
+      db.lastWeeklyRecapKey = recapKey;
+      weeklyRecapPosted = true;
+    }
+  }
+
   // 4) Self-heal any previously miscategorized deals (only when confident keyword match disagrees)
   let recategorizedCount = 0;
   for (const deal of db.deals) {
@@ -550,6 +563,7 @@ async function runAutopilot(req: NextRequest) {
     telegramPosted,
     telegramSkippedLowQuality,
     telegramQuietHours: quietHours,
+    weeklyRecapPosted,
     telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
     removedCount,

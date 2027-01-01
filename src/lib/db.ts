@@ -88,6 +88,10 @@ export function readDb(): DatabaseSchema {
           : 1,
       lastAutopilotSource:
         parsed.lastAutopilotSource === "rss" ? "rss" : "cuelinks",
+      lastWeeklyRecapKey:
+        typeof parsed.lastWeeklyRecapKey === "string"
+          ? parsed.lastWeeklyRecapKey
+          : undefined,
     };
     globalForDb.__deal8DbCache = normalized;
     globalForDb.__deal8DbMtimeMs = currentMtime;
