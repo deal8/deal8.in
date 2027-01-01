@@ -18,6 +18,10 @@ import {
 } from "@/lib/telegram";
 import { isSafeHttpUrl } from "@/lib/validation";
 import { syncAutoCollections } from "@/lib/autoContent";
+import {
+  fetchRssCandidates,
+  getConfiguredRssFeeds,
+} from "@/lib/rssImporter";
 import { AutomationRunLog, Deal } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -287,6 +291,103 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
+  // 2b) Optional Public Deal RSS Feeds (Amazon / Flipkart / Myntra / Ajio / Nykaa)
+  // Strips third-party affiliate tags so deal8.in attaches the owner's own tag on /go/[slug]
+  const rssFeeds = getConfiguredRssFeeds();
+  let rssStatus: string = rssFeeds.length > 0 ? "ok" : "disabled";
+  if (rssFeeds.length > 0 && newlyImported.length < maxImport) {
+    try {
+      const rssCandidates = await fetchRssCandidates(rssFeeds, 10);
+      const existingNorm = new Set(
+        db.deals.map((d) => normalizeProductUrl(d.primaryUrl))
+      );
+      const freshRss = rssCandidates.filter((c) => {
+        if (!isLikelyProductUrl(c.productUrl)) return false;
+        const n = normalizeProductUrl(c.productUrl);
+        if (existingNorm.has(n)) return false;
+        existingNorm.add(n);
+        return true;
+      });
+
+      const rssStart = Date.now();
+      for (let b = 0; b < freshRss.length; b += OFFER_BATCH_SIZE) {
+        if (newlyImported.length >= maxImport) break;
+        if (Date.now() - rssStart >= 10000) break;
+
+        const batch = freshRss.slice(b, b + OFFER_BATCH_SIZE);
+        const drafts = await Promise.all(
+          batch.map(async (item) => ({
+            item,
+            draft: await extractDealFromUrl(item.productUrl),
+          }))
+        );
+
+        for (const { item, draft } of drafts) {
+          if (newlyImported.length >= maxImport) break;
+          const bestImage =
+            draft.imageUrl && isRealProductImage(draft.imageUrl)
+              ? draft.imageUrl
+              : "";
+          const dealPrice =
+            draft.estimatedPrice && draft.estimatedPrice > 0
+              ? Math.round(draft.estimatedPrice)
+              : 0;
+          const originalPrice =
+            draft.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
+              ? Math.round(draft.estimatedOriginalPrice)
+              : dealPrice;
+          const discountPercent = calculateDiscount(originalPrice, dealPrice);
+
+          if (!bestImage || dealPrice <= 0 || discountPercent < 15) {
+            skippedIncomplete++;
+            continue;
+          }
+
+          const title = (draft.title || item.title || "Verified Store Deal").slice(0, 140);
+          const baseSlug = slugify(title) || `deal-${Date.now()}`;
+          let finalSlug = baseSlug;
+          let counter = 2;
+          while (db.deals.some((d) => d.slug === finalSlug)) {
+            finalSlug = `${baseSlug}-${counter++}`;
+          }
+
+          const newDeal: Deal = {
+            id: `deal-rss-${Date.now()}-${newlyImported.length}`,
+            slug: finalSlug,
+            title,
+            description: String(draft.description || title).trim().slice(0, 220),
+            highlights: draft.highlights || [],
+            imageUrl: bestImage,
+            category: draft.category || "Tech & Gadgets",
+            originalPrice,
+            dealPrice,
+            discountPercent,
+            priceHistory: [{ date: nowIso.slice(0, 10), price: dealPrice }],
+            primaryStore: draft.primaryStore || detectStoreFromUrl(item.productUrl),
+            primaryUrl: item.productUrl,
+            collections: [],
+            badge:
+              discountPercent >= 50
+                ? "Lowest Price"
+                : discountPercent >= 35
+                ? "Hot Deal"
+                : undefined,
+            status: "active",
+            clicks: 0,
+            reportCount: 0,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+
+          db.deals.unshift(newDeal);
+          newlyImported.push(newDeal);
+        }
+      }
+    } catch {
+      rssStatus = "error";
+    }
+  }
+
   // Persist rotating page cursor so next run scans NEW pages
   db.cuelinksNextPage = nextPage;
 
@@ -347,6 +448,7 @@ async function runAutopilot(req: NextRequest) {
     ok: true,
     timestamp: nowIso,
     cuelinksStatus,
+    rssStatus,
     pagesScanned,
     scannedFromPage: startPage,
     nextPage,
