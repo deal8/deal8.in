@@ -41,7 +41,14 @@ const SUPPORTED_STORE_HOSTS = [
  */
 export function stripThirdPartyAffiliateTags(rawUrl: string): string {
   try {
-    const u = new URL(rawUrl.trim());
+    const trimmed = rawUrl.trim();
+    // Decode IndiaDesire Amazon redirect links directly to clean Amazon.in /dp/<ASIN>
+    const asinMatch = trimmed.match(/redirectpid1=([A-Z0-9]{10})\b/i);
+    if (asinMatch && /store=amazon/i.test(trimmed)) {
+      return `https://www.amazon.in/dp/${asinMatch[1].toUpperCase()}`;
+    }
+
+    const u = new URL(trimmed);
     // Unwrap linksredirect.com/?url=... if present
     if (u.hostname.toLowerCase().includes("linksredirect.com")) {
       const inner = u.searchParams.get("url");
