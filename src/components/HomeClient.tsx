@@ -5,8 +5,15 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
+  Cpu,
+  Dumbbell,
+  Headphones,
+  Home,
+  LayoutGrid,
   Loader2,
+  Shirt,
   SlidersHorizontal,
+  Sparkle,
   Sparkles,
   X,
 } from "lucide-react";
@@ -31,14 +38,19 @@ interface HomeClientProps {
   storePageTitle?: string;
 }
 
-const CATEGORY_ITEMS: { key: "All" | CategoryName; label: string }[] = [
-  { key: "All", label: "All Deals" },
-  { key: "Tech & Gadgets", label: "Tech & Gadgets" },
-  { key: "Audio", label: "Audio" },
-  { key: "Fashion", label: "Fashion" },
-  { key: "Home & Kitchen", label: "Home & Kitchen" },
-  { key: "Beauty & Grooming", label: "Beauty" },
-  { key: "Fitness", label: "Fitness" },
+const CATEGORY_ITEMS: {
+  key: "All" | CategoryName;
+  label: string;
+  shortLabel: string;
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}[] = [
+  { key: "All", label: "All Deals", shortLabel: "All", Icon: LayoutGrid },
+  { key: "Tech & Gadgets", label: "Tech & Gadgets", shortLabel: "Tech", Icon: Cpu },
+  { key: "Audio", label: "Audio", shortLabel: "Audio", Icon: Headphones },
+  { key: "Fashion", label: "Fashion", shortLabel: "Style", Icon: Shirt },
+  { key: "Home & Kitchen", label: "Home & Kitchen", shortLabel: "Home", Icon: Home },
+  { key: "Beauty & Grooming", label: "Beauty", shortLabel: "Beauty", Icon: Sparkle },
+  { key: "Fitness", label: "Fitness", shortLabel: "Fit", Icon: Dumbbell },
 ];
 
 type BudgetFilter = "all" | "under499" | "under999" | "under1999" | "off50";
@@ -182,13 +194,43 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      {/* Slim Modern Category Underline Nav (Amazon / Myntra / Apple Style) */}
+      {/* Sticky Category Bar: Minimal Icons on Mobile (zero horizontal scroll!), Slim Text Nav on Desktop */}
       {!activeCollection && !storePageTitle && (
         <nav
           aria-label="Categories"
-          className="bg-white border-b border-slate-200/80"
+          className="sticky top-[104px] md:top-[64px] z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
         >
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar">
+          {/* Mobile: All 7 fit cleanly in 1 row with crisp monochrome icons (no scrolling needed!) */}
+          <div className="md:hidden grid grid-cols-7 px-1">
+            {CATEGORY_ITEMS.map(({ key, shortLabel, Icon }) => {
+              const active = selectedCategory === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedCategory(key)}
+                  className={`relative flex flex-col items-center justify-center gap-1 py-2.5 transition-colors cursor-pointer ${
+                    active ? "text-orange-600" : "text-slate-500 active:text-slate-900"
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.7} />
+                  <span
+                    className={`text-[10px] leading-none tracking-tight ${
+                      active ? "font-bold text-slate-900" : "font-medium"
+                    }`}
+                  >
+                    {shortLabel}
+                  </span>
+                  {active && (
+                    <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-orange-600" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop: Razor-clean single-line text nav with underline */}
+          <div className="hidden md:flex max-w-7xl mx-auto px-6 items-center gap-7">
             {CATEGORY_ITEMS.map(({ key, label }) => {
               const active = selectedCategory === key;
               return (
