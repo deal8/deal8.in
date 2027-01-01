@@ -273,11 +273,17 @@ async function runAutopilot(req: NextRequest) {
             }
 
             const store = detectStoreFromUrl(sourceUrl || targetUrl);
-            const category = detectCategoryFromText(title, store, {
+            const classified = classifyCategoryWithConfidence(title, store, {
               url: sourceUrl || targetUrl,
               description: String(offer.description || draft?.description || ""),
               storeName: String(offer.store_name || ""),
             });
+            // Skip completely unclassifiable mystery products so they never pollute Tech & Gadgets
+            if (classified.confidence <= 0) {
+              skippedIncomplete++;
+              continue;
+            }
+            const category = classified.category;
 
             const newDeal: Deal = {
               id: `deal-ap-${Date.now()}-${newlyImported.length}`,
