@@ -7,10 +7,15 @@ export const ALLOWED_REPORT_REASONS: ReadonlyArray<DealReport["reason"]> = [
   "Broken Link",
 ];
 
+const PRIVATE_HOST_PATTERN =
+  /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|::1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)$/i;
+
 export function isSafeHttpUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:";
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    if (PRIVATE_HOST_PATTERN.test(u.hostname)) return false;
+    return true;
   } catch {
     return false;
   }
