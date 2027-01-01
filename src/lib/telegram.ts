@@ -8,8 +8,9 @@ export interface TelegramPublishResult {
   error?: string;
 }
 
-export const TELEGRAM_MIN_DISCOUNT_PERCENT = 45;
-export const TELEGRAM_MIN_DEAL_SCORE = 75;
+export const TELEGRAM_MIN_DISCOUNT_PERCENT = 50;
+export const TELEGRAM_MIN_DEAL_SCORE = 78;
+export const TELEGRAM_MIN_PRICE_INR = 149;
 export const TELEGRAM_MAX_DAILY_POSTS = 12;
 
 const FALLBACK_IMAGE_PATTERNS = [
@@ -46,8 +47,8 @@ export function evaluateTelegramWorthiness(
   if (!opts?.allowAlreadyPosted && deal.telegramPostedAt) {
     return { worthy: false, reason: "Already posted to Telegram." };
   }
-  if (!deal.dealPrice || deal.dealPrice <= 0 || deal.originalPrice <= deal.dealPrice) {
-    return { worthy: false, reason: "Missing real discount/price verification." };
+  if (!deal.dealPrice || deal.dealPrice < TELEGRAM_MIN_PRICE_INR || deal.originalPrice <= deal.dealPrice) {
+    return { worthy: false, reason: `Missing real discount or price below ₹${TELEGRAM_MIN_PRICE_INR}.` };
   }
   if (!isRealProductImage(deal.imageUrl)) {
     return { worthy: false, reason: "Missing real product image." };
