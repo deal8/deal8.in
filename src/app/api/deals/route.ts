@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
 
     const now = new Date().toISOString();
     const newDeal: Deal = {
-      id: `deal-${Date.now()}`,
+      id: `deal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       slug: finalSlug,
       title,
       description: String(body.description || "").trim(),

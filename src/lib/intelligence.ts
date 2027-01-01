@@ -22,7 +22,11 @@ export function computeDealScore(deal: Deal): DealScoreResult {
 
   let score = 45;
   // Discount weight (up to +35)
-  score += Math.min(35, Math.round(deal.discountPercent * 0.55));
+  const safeDiscount =
+    Number.isFinite(deal.discountPercent) && deal.discountPercent > 0
+      ? deal.discountPercent
+      : 0;
+  score += Math.min(35, Math.round(safeDiscount * 0.55));
   // Popularity weight (up to +12)
   score += Math.min(12, Math.round(Math.log10((deal.clicks || 0) + 1) * 4.5));
   // Multi-store fallback bonus (+4)
