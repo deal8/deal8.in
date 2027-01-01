@@ -26,13 +26,18 @@ export function queryDealsFeed(
   allDeals: Deal[],
   opts: FeedQueryOptions = {}
 ): FeedResult {
-  const page = Math.max(1, Number(opts.page || 1));
-  const limit = Math.min(48, Math.max(1, Number(opts.limit || 12)));
+  const rawPage = Number(opts.page);
+  const rawLimit = Number(opts.limit);
+  const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+  const limit = Number.isFinite(rawLimit)
+    ? Math.min(48, Math.max(1, Math.floor(rawLimit)))
+    : 12;
   const store = (opts.store || "All").trim();
   const category = (opts.category || "All").trim();
   const budget = (opts.budget || "all").trim();
   const sort = (opts.sort || "newest").trim();
   const q = (opts.q || "").trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const collection = (opts.collection || "").trim();
 
   const filtered = allDeals.filter((deal) => {
@@ -59,10 +64,10 @@ export function queryDealsFeed(
     if (budget === "under1999" && deal.dealPrice > 1999) return false;
     if (budget === "off50" && deal.discountPercent < 50) return false;
 
-    if (q) {
+    if (tokens.length > 0) {
       const hay =
-        `${deal.title} ${deal.description} ${deal.category} ${deal.primaryStore} ${deal.collections.join(" ")}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+        `${deal.title} ${deal.description} ${deal.category} ${deal.primaryStore} ${deal.couponCode || ""} ${deal.highlights.join(" ")} ${deal.collections.join(" ")}`.toLowerCase();
+      if (!tokens.every((t) => hay.includes(t))) return false;
     }
 
     return true;

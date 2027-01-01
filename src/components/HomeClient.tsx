@@ -106,6 +106,7 @@ export function HomeClient({
 
   const isFirstRender = useRef(true);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     if (
@@ -129,6 +130,7 @@ export function HomeClient({
       sort?: string;
     }
   ) => {
+    const reqId = ++requestIdRef.current;
     if (append) setLoadingMore(true);
     else setLoadingFeed(true);
 
@@ -147,18 +149,24 @@ export function HomeClient({
       }
 
       const res = await fetch(`/api/deals?${params.toString()}`);
+      if (reqId !== requestIdRef.current) return;
       if (res.ok) {
         const data = await res.json();
-        setDeals((prev) =>
-          append ? [...prev, ...(data.deals || [])] : data.deals || []
-        );
+        const incoming: Deal[] = data.deals || [];
+        setDeals((prev) => {
+          if (!append) return incoming;
+          const seen = new Set(prev.map((d) => d.id));
+          return [...prev, ...incoming.filter((d) => !seen.has(d.id))];
+        });
         setTotal(data.total ?? 0);
         setPage(data.page ?? targetPage);
         setHasMore(Boolean(data.hasMore));
       }
     } finally {
-      setLoadingFeed(false);
-      setLoadingMore(false);
+      if (reqId === requestIdRef.current) {
+        setLoadingFeed(false);
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -453,60 +461,69 @@ export function HomeClient({
           )}
 
           {/* Product Grid */}
-          {deals.length === 0 && !loadingFeed ? (
-            <div className="py-12 text-center">
-              <p className="text-slate-700 font-semibold mb-1.5">
-                No matching deals right now.
-              </p>
-              <p className="text-xs sm:text-sm text-slate-500 mb-4">
-                Try clearing filters or browsing all categories.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSavedOnly(false);
-                  resetFilters();
-                }}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-orange-600 transition"
-              >
-                Show All Deals
-              </button>
-            </div>
-          ) : (
-            <>
-              <div
-                className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3.5 transition-opacity ${
-                  loadingFeed ? "opacity-60" : "opacity-100"
-                }`}
-              >
-                {(savedOnly
-                  ? deals.filter((d) => savedIds.includes(d.id))
-                  : deals
-                ).map((deal) => (
-                  <DealCard
-                    key={deal.id}
-                    deal={deal}
-                    onOpenDetails={(d) => setActiveDeal(d)}
-                  />
-                ))}
-              </div>
-
-              {/* Automatic Infinite Scroll Loader */}
-              {hasMore && !savedOnly && (
-                <div
-                  ref={loadMoreRef}
-                  className="pt-6 pb-2 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500"
-                >
-                  <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
-                  <span>
-                    {loadingMore
-                      ? "Loading more deals..."
-                      : "Scroll for more deals"}
-                  </span>
+          {(() => {
+            const visibleDeals = savedOnly
+              ? deals.filter((d) => savedIds.includes(d.id))
+              : deals;
+            if (visibleDeals.length === 0 && !loadingFeed) {
+              return (
+                <div className="py-12 text-center">
+                  <p className="text-slate-700 font-semibold mb-1.5">
+                    {savedOnly
+                      ? "No saved deals match this view."
+                      : "No matching deals right now."}
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-500 mb-4">
+                    {savedOnly
+                      ? "Save deals using the bookmark icon, or switch off Saved filter."
+                      : "Try clearing filters or browsing all categories."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSavedOnly(false);
+                      resetFilters();
+                    }}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-orange-600 transition"
+                  >
+                    Show All Deals
+                  </button>
                 </div>
-              )}
-            </>
-          )}
+              );
+            }
+            return (
+              <>
+                <div
+                  className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3.5 transition-opacity ${
+                    loadingFeed ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {visibleDeals.map((deal) => (
+                    <DealCard
+                      key={deal.id}
+                      deal={deal}
+                      onOpenDetails={(d) => setActiveDeal(d)}
+                    />
+                  ))}
+                </div>
+
+                {/* Automatic Infinite Scroll Loader */}
+                {hasMore && !savedOnly && (
+                  <div
+                    ref={loadMoreRef}
+                    className="pt-6 pb-2 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500"
+                  >
+                    <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
+                    <span>
+                      {loadingMore
+                        ? "Loading more deals..."
+                        : "Scroll for more deals"}
+                    </span>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </section>
 
         {/* Collections White Shelf: clean 2-col grid on mobile, 4-col on desktop */}

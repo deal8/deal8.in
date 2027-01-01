@@ -49,8 +49,14 @@ export function useSavedDeals() {
     const next = current.includes(dealId)
       ? current.filter((id) => id !== dealId)
       : [dealId, ...current];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event(EVENT_NAME));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      cachedRaw = JSON.stringify(next);
+      cachedParsed = next;
+      window.dispatchEvent(new Event(EVENT_NAME));
+    } catch {
+      // Ignore storage quota / private browsing errors
+    }
   };
 
   const isSaved = (dealId: string) => savedIds.includes(dealId);
