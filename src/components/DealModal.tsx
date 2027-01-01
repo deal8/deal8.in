@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -32,25 +32,47 @@ export function DealModal({ deal, onClose }: DealModalProps) {
     "Expired" | "Price Changed" | "Out of Stock" | "Broken Link"
   >("Expired");
   const [reportSent, setReportSent] = useState(false);
+  const [reportError, setReportError] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
+
+  useEffect(() => {
+    if (!deal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deal, onClose]);
 
   if (!deal) return null;
 
+  const isExpired = deal.status === "expired";
+  const isOutOfStock = deal.status === "out_of_stock";
+
   const copyCoupon = async () => {
     if (!deal.couponCode) return;
-    await navigator.clipboard.writeText(deal.couponCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
+    try {
+      await navigator.clipboard?.writeText(deal.couponCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors in restricted webviews
+    }
   };
 
   const shareDeal = async () => {
-    const url = `${window.location.origin}/go/${deal.slug}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+    try {
+      const url = `${window.location.origin}/deal/${deal.slug}`;
+      await navigator.clipboard?.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors in restricted webviews
+    }
   };
 
   const submitReport = async () => {
+    setReportError("");
     setSubmittingReport(true);
     try {
       const res = await fetch(`/api/deals/${deal.id}/report`, {
@@ -60,7 +82,12 @@ export function DealModal({ deal, onClose }: DealModalProps) {
       });
       if (res.ok) {
         setReportSent(true);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setReportError(data.error || "Could not submit report.");
       }
+    } catch {
+      setReportError("Network error. Please try again.");
     } finally {
       setSubmittingReport(false);
     }
@@ -85,6 +112,7 @@ export function DealModal({ deal, onClose }: DealModalProps) {
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close deal modal"
             className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition"
           >
             <X className="w-5 h-5" />
@@ -93,15 +121,20 @@ export function DealModal({ deal, onClose }: DealModalProps) {
 
         <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-5">
-            <div className="sm:col-span-2 aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
+            <div className="sm:col-span-2 aspect-square rounded-2xl bg-white p-4 flex items-center justify-center overflow-hidden border border-slate-200">
               <img
                 src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
-                  e.currentTarget.src = FALLBACK_IMG;
+                  if (e.currentTarget.src !== FALLBACK_IMG) {
+                    e.currentTarget.src = FALLBACK_IMG;
+                  }
                 }}
-                className="w-full h-full object-cover"
+                className={`max-w-full max-h-full w-auto h-auto object-contain ${
+                  isExpired || isOutOfStock ? "opacity-60 grayscale" : ""
+                }`}
               />
             </div>
 
@@ -237,12 +270,17 @@ export function DealModal({ deal, onClose }: DealModalProps) {
                   type="button"
                   disabled={submittingReport}
                   onClick={submitReport}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 border border-rose-200 transition"
                 >
                   <Flag className="w-3 h-3" />
-                  Report Issue
+                  {submittingReport ? "Sending..." : "Report Issue"}
                 </button>
               </div>
+            )}
+            {reportError && (
+              <p className="w-full text-xs font-semibold text-rose-600">
+                {reportError}
+              </p>
             )}
           </div>
         </div>

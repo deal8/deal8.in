@@ -46,10 +46,14 @@ export function DealDetailClient({
     "Expired" | "Price Changed" | "Out of Stock" | "Broken Link"
   >("Expired");
   const [reportSent, setReportSent] = useState(false);
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState("");
   const [modalDeal, setModalDeal] = useState<Deal | null>(null);
   const { isSaved, toggleSave } = useSavedDeals();
   const saved = isSaved(deal.id);
 
+  const isExpired = deal.status === "expired";
+  const isOutOfStock = deal.status === "out_of_stock";
   const dealScore = computeDealScore(deal);
   const savings = Math.max(0, deal.originalPrice - deal.dealPrice);
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
@@ -58,24 +62,45 @@ export function DealDetailClient({
 
   const copyCoupon = async () => {
     if (!deal.couponCode) return;
-    await navigator.clipboard.writeText(deal.couponCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
+    try {
+      await navigator.clipboard?.writeText(deal.couponCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors in restricted webviews
+    }
   };
 
   const sharePage = async () => {
-    await navigator.clipboard.writeText(window.location.href);
-    setCopiedPage(true);
-    setTimeout(() => setCopiedPage(false), 2000);
+    try {
+      await navigator.clipboard?.writeText(window.location.href);
+      setCopiedPage(true);
+      setTimeout(() => setCopiedPage(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors in restricted webviews
+    }
   };
 
   const submitReport = async () => {
-    const res = await fetch(`/api/deals/${deal.id}/report`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: reportReason }),
-    });
-    if (res.ok) setReportSent(true);
+    setReportError("");
+    setSubmittingReport(true);
+    try {
+      const res = await fetch(`/api/deals/${deal.id}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reportReason }),
+      });
+      if (res.ok) {
+        setReportSent(true);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setReportError(data.error || "Could not submit report. Try again later.");
+      }
+    } catch {
+      setReportError("Network error. Please try again.");
+    } finally {
+      setSubmittingReport(false);
+    }
   };
 
   return (
@@ -93,18 +118,36 @@ export function DealDetailClient({
         </span>
       </div>
 
+      {(isExpired || isOutOfStock) && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {isExpired
+              ? "This deal has expired — price or stock on the store may have changed."
+              : "This product was recently reported out of stock."}
+          </span>
+          <Link href="/" className="font-bold text-amber-800 hover:underline shrink-0">
+            Browse live deals →
+          </Link>
+        </div>
+      )}
+
       <section className="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 sm:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5">
-            <div className="relative aspect-[4/3] sm:aspect-square rounded-2xl bg-slate-100 overflow-hidden border border-slate-200">
+            <div className="relative aspect-[4/3] sm:aspect-square rounded-2xl bg-white p-4 sm:p-6 flex items-center justify-center overflow-hidden border border-slate-200">
               <img
                 src={deal.imageUrl || FALLBACK_IMG}
                 alt={deal.title}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
-                  e.currentTarget.src = FALLBACK_IMG;
+                  if (e.currentTarget.src !== FALLBACK_IMG) {
+                    e.currentTarget.src = FALLBACK_IMG;
+                  }
                 }}
-                className="w-full h-full object-cover"
+                className={`max-w-full max-h-full w-auto h-auto object-contain ${
+                  isExpired || isOutOfStock ? "opacity-60 grayscale" : ""
+                }`}
               />
               {deal.discountPercent > 0 && (
                 <span className="absolute top-4 left-4 px-3 py-1 rounded-xl bg-emerald-600 text-white text-sm font-extrabold shadow-sm">
@@ -194,9 +237,17 @@ export function DealDetailClient({
                 href={`/go/${deal.slug}`}
                 target="_blank"
                 rel="nofollow sponsored noopener noreferrer"
-                className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm sm:text-base font-bold transition shadow-sm"
+                className={`flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-white text-sm sm:text-base font-bold transition shadow-sm ${
+                  isExpired || isOutOfStock
+                    ? "bg-slate-600 hover:bg-slate-700"
+                    : "bg-slate-900 hover:bg-orange-600"
+                }`}
               >
-                <span>Grab Deal on {deal.primaryStore}</span>
+                <span>
+                  {isExpired || isOutOfStock
+                    ? `Check Price on ${deal.primaryStore}`
+                    : `Grab Deal on ${deal.primaryStore}`}
+                </span>
                 <ExternalLink className="w-4 h-4" />
               </a>
 
@@ -305,13 +356,19 @@ export function DealDetailClient({
                   </select>
                   <button
                     type="button"
+                    disabled={submittingReport}
                     onClick={submitReport}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 border border-rose-200 transition"
                   >
                     <Flag className="w-3 h-3" />
-                    Report
+                    {submittingReport ? "Sending..." : "Report"}
                   </button>
                 </div>
+              )}
+              {reportError && (
+                <p className="w-full text-xs font-semibold text-rose-600">
+                  {reportError}
+                </p>
               )}
             </div>
           </div>
@@ -357,9 +414,13 @@ export function DealDetailClient({
             href={`/go/${deal.slug}`}
             target="_blank"
             rel="nofollow sponsored noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-sm shrink-0 transition"
+            className={`inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm shrink-0 transition ${
+              isExpired || isOutOfStock
+                ? "bg-slate-600 hover:bg-slate-700"
+                : "bg-orange-600 hover:bg-orange-700"
+            }`}
           >
-            <span>Grab Deal</span>
+            <span>{isExpired || isOutOfStock ? "Check Price" : "Grab Deal"}</span>
             <ExternalLink className="w-4 h-4" />
           </a>
         </div>
