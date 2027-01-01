@@ -5,16 +5,9 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
-  Dumbbell,
-  Headphones,
-  Home as HomeIcon,
-  LayoutGrid,
   Loader2,
-  Shirt,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
-  Wand2,
   X,
 } from "lucide-react";
 import { CategoryName, Collection, Deal, StoreName } from "@/lib/types";
@@ -38,19 +31,14 @@ interface HomeClientProps {
   storePageTitle?: string;
 }
 
-const CATEGORY_ITEMS: {
-  key: "All" | CategoryName;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-  tone: string;
-}[] = [
-  { key: "All", label: "All Deals", Icon: LayoutGrid, tone: "bg-orange-50 text-orange-600" },
-  { key: "Tech & Gadgets", label: "Tech", Icon: Smartphone, tone: "bg-sky-50 text-sky-600" },
-  { key: "Audio", label: "Audio", Icon: Headphones, tone: "bg-indigo-50 text-indigo-600" },
-  { key: "Fashion", label: "Fashion", Icon: Shirt, tone: "bg-pink-50 text-pink-600" },
-  { key: "Home & Kitchen", label: "Home", Icon: HomeIcon, tone: "bg-amber-50 text-amber-600" },
-  { key: "Beauty & Grooming", label: "Beauty", Icon: Wand2, tone: "bg-fuchsia-50 text-fuchsia-600" },
-  { key: "Fitness", label: "Fitness", Icon: Dumbbell, tone: "bg-emerald-50 text-emerald-600" },
+const CATEGORY_ITEMS: { key: "All" | CategoryName; label: string }[] = [
+  { key: "All", label: "All Deals" },
+  { key: "Tech & Gadgets", label: "Tech & Gadgets" },
+  { key: "Audio", label: "Audio" },
+  { key: "Fashion", label: "Fashion" },
+  { key: "Home & Kitchen", label: "Home & Kitchen" },
+  { key: "Beauty & Grooming", label: "Beauty" },
+  { key: "Fitness", label: "Fitness" },
 ];
 
 type BudgetFilter = "all" | "under499" | "under999" | "under1999" | "off50";
@@ -194,44 +182,35 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      {/* Flipkart-Style Top Category Bar (White Shelf right under Header!) */}
+      {/* Slim Modern Category Underline Nav (Amazon / Myntra / Apple Style) */}
       {!activeCollection && !storePageTitle && (
-        <div className="bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="max-w-7xl mx-auto px-2 sm:px-6 py-2.5 sm:py-3">
-            <div className="grid grid-flow-col auto-cols-[minmax(72px,1fr)] sm:grid-flow-row sm:grid-cols-7 gap-1.5 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory">
-              {CATEGORY_ITEMS.map(({ key, label, Icon, tone }) => {
-                const active = selectedCategory === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSelectedCategory(key)}
-                    className={`snap-start flex flex-col items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl transition-all duration-150 active:scale-95 ${
-                      active
-                        ? "bg-orange-50 ring-1 ring-orange-300"
-                        : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <div
-                      className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center transition ${
-                        active ? "bg-orange-500 text-white shadow-xs" : tone
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span
-                      className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap leading-none ${
-                        active ? "text-orange-700" : "text-slate-800"
-                      }`}
-                    >
-                      {label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        <nav
+          aria-label="Categories"
+          className="bg-white border-b border-slate-200/80"
+        >
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar">
+            {CATEGORY_ITEMS.map(({ key, label }) => {
+              const active = selectedCategory === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedCategory(key)}
+                  className={`relative py-3 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? "font-bold text-slate-900"
+                      : "font-medium text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                  {active && (
+                    <span className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-orange-600" />
+                  )}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </nav>
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
