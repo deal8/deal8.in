@@ -1,6 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { WebMcpProvider } from "@/components/WebMcpProvider";
+
+export const viewport: Viewport = {
+  themeColor: "#f97316",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deal8.in"),
@@ -24,12 +30,21 @@ export const metadata: Metadata = {
     title: "deal8.in — Verified Daily Deals & Price Drops",
     description:
       "Handpicked Indian e-commerce deals with 30-day price history and multi-store comparison.",
+    images: [
+      {
+        url: "/icon-512.png",
+        width: 512,
+        height: 512,
+        alt: "deal8.in logo",
+      },
+    ],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "deal8.in — Verified Daily Deals & Price Drops",
     description:
       "Handpicked Indian e-commerce deals across Amazon, Flipkart, Myntra, Ajio & Nykaa.",
+    images: ["/icon-512.png"],
   },
 };
 
