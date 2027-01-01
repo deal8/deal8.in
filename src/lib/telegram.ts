@@ -15,11 +15,16 @@ export const TELEGRAM_MAX_DAILY_POSTS = 8;
 const FALLBACK_IMAGE_PATTERNS = [
   "images.unsplash.com/photo-1523275335684-37898b6baf30",
   "images.unsplash.com/photo-1607082348824-0a96f2a4b9da",
+  "cdn0.cuelinks.com/merchant",
+  "whatsapp-thumbnail",
+  "website-sharing",
+  "open-graph",
 ];
 
 export function isRealProductImage(url: string | undefined): boolean {
   if (!url || !/^https?:\/\//i.test(url)) return false;
-  return !FALLBACK_IMAGE_PATTERNS.some((p) => url.includes(p));
+  const lower = url.toLowerCase();
+  return !FALLBACK_IMAGE_PATTERNS.some((p) => lower.includes(p));
 }
 
 export interface TelegramQualityCheck {

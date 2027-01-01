@@ -287,6 +287,38 @@ export function normalizeProductUrl(rawUrl: string): string {
   }
 }
 
+export function isLikelyProductUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    const p = u.pathname.toLowerCase().replace(/\/+$/, "");
+    if (!p || p === "/") return false;
+    // Reject obvious store homepages, generic category/collection/sale landing pages
+    if (/^\/(collections?|categor(?:y|ies)|pages?|blogs?|sale|offers?|brand|brands|store|all|new-arrivals|bestsellers?)(\/[^/]+)?$/i.test(p)) {
+      // Allow /collections/<x>/products/<handle>
+      if (!/\/products?\//i.test(p)) return false;
+    }
+    // Positive signals for real product pages across Indian stores & Shopify D2C
+    return (
+      /\/(products?|dp|gp\/product|p|itm|buy|item|shop\/product)\b/i.test(p) ||
+      /-\d{5,}\/?$/.test(p) ||
+      p.split("/").filter(Boolean).length >= 2
+    );
+  } catch {
+    return false;
+  }
+}
+
+function extractShopifyProductJsonUrl(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    const m = u.pathname.match(/\/products\/([^/?#]+)/i);
+    if (!m?.[1]) return null;
+    return `${u.origin}/products/${m[1]}.json`;
+  } catch {
+    return null;
+  }
+}
+
 export function detectStoreFromUrl(rawUrl: string): StoreName {
   const lower = rawUrl.toLowerCase();
   if (lower.includes("amazon.") || lower.includes("amzn.")) return "Amazon";
@@ -402,8 +434,12 @@ function normalizeImageUrl(raw: string): string {
     .replace(/\{@height\}/gi, "800")
     .replace(/\{@quality\}/gi, "80");
 
-  // Ignore generic store logos / favicons / tracking pixels
-  if (/logo|favicon|sprite|placeholder|og-default|1x1|blank\./i.test(cleaned)) {
+  // Ignore generic store logos / favicons / tracking pixels / Cuelinks merchant logos / generic OG banners
+  if (
+    /logo|favicon|sprite|placeholder|og-default|1x1|blank\.|cdn0\.cuelinks\.com\/merchant|whatsapp-thumbnail|website-sharing|open-graph/i.test(
+      cleaned
+    )
+  ) {
     return "";
   }
   return /^https:\/\//i.test(cleaned) ? cleaned : "";
@@ -664,73 +700,136 @@ export async function extractDealFromUrl(
   let html = "";
 
   try {
-    const res = await fetch(rawUrl, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        Accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "en-IN,en;q=0.9",
-        "Cache-Control": "no-cache",
-        "Upgrade-Insecure-Requests": "1",
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(8000),
-    });
+    // 0. Fast & exact Shopify JSON API (gives real deal price, compare_at_price MRP, and high-res product photo!)
+    const shopifyJsonUrl = extractShopifyProductJsonUrl(rawUrl);
+    if (shopifyJsonUrl) {
+      try {
+        const sRes = await fetch(shopifyJsonUrl, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (sRes.ok) {
+          const sData = (await sRes.json()) as {
+            product?: {
+              title?: string;
+              body_html?: string;
+              images?: { src?: string }[];
+              image?: { src?: string };
+              variants?: { price?: string; compare_at_price?: string | null }[];
+            };
+          };
+          const p = sData?.product;
+          if (p?.title) {
+            title = String(p.title).trim();
+            description = decodeHtmlEntities(
+              String(p.body_html || "").replace(/<[^>]+>/g, " ")
+            ).slice(0, 220);
+            const rawImg = p.image?.src || p.images?.[0]?.src || "";
+            imageUrl = normalizeImageUrl(rawImg);
+            const v0 = p.variants?.[0];
+            if (v0?.price) {
+              const dp = Math.round(Number(v0.price));
+              if (Number.isFinite(dp) && dp > 0 && dp < 500000) {
+                estimatedPrice = dp;
+              }
+            }
+            if (v0?.compare_at_price) {
+              const mrp = Math.round(Number(v0.compare_at_price));
+              if (Number.isFinite(mrp) && mrp > (estimatedPrice || 0) && mrp < 500000) {
+                estimatedOriginalPrice = mrp;
+              }
+            }
+          }
+        }
+      } catch {
+        // Fall through to HTML scraping if store blocks .json
+      }
+    }
 
-    if (res.ok) {
+    const needHtml = !title || !imageUrl || !estimatedPrice;
+    const res = needHtml
+      ? await fetch(rawUrl, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            Accept:
+              "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "Accept-Language": "en-IN,en;q=0.9",
+            "Cache-Control": "no-cache",
+            "Upgrade-Insecure-Requests": "1",
+          },
+          redirect: "follow",
+          signal: AbortSignal.timeout(8000),
+        })
+      : null;
+
+    if (res && res.ok) {
       html = await res.text();
       const ld = extractJsonLdProduct(html);
 
-      title =
-        ld.title ||
-        extractMetaTag(html, "og:title") ||
-        extractMetaTag(html, "twitter:title") ||
-        decodeHtmlEntities(
-          html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || ""
-        );
-      description =
-        ld.description ||
-        extractMetaTag(html, "og:description") ||
-        extractMetaTag(html, "twitter:description") ||
-        extractMetaTag(html, "description");
-      imageUrl =
-        ld.image ||
-        normalizeImageUrl(extractMetaTag(html, "og:image")) ||
-        normalizeImageUrl(extractMetaTag(html, "og:image:secure_url")) ||
-        normalizeImageUrl(extractMetaTag(html, "twitter:image")) ||
-        normalizeImageUrl(extractMetaTag(html, "twitter:image:src")) ||
-        extractStoreCdnImage(html);
+      if (!title) {
+        title =
+          ld.title ||
+          extractMetaTag(html, "og:title") ||
+          extractMetaTag(html, "twitter:title") ||
+          decodeHtmlEntities(
+            html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || ""
+          );
+      }
+      if (!description) {
+        description =
+          ld.description ||
+          extractMetaTag(html, "og:description") ||
+          extractMetaTag(html, "twitter:description") ||
+          extractMetaTag(html, "description");
+      }
+      if (!imageUrl) {
+        imageUrl =
+          ld.image ||
+          normalizeImageUrl(extractMetaTag(html, "og:image")) ||
+          normalizeImageUrl(extractMetaTag(html, "og:image:secure_url")) ||
+          normalizeImageUrl(extractMetaTag(html, "twitter:image")) ||
+          normalizeImageUrl(extractMetaTag(html, "twitter:image:src")) ||
+          extractStoreCdnImage(html);
+      }
 
-      const metaPriceRaw =
-        extractMetaTag(html, "product:price:amount") ||
-        extractMetaTag(html, "og:price:amount");
-      const metaPrice = metaPriceRaw
-        ? Math.round(Number(metaPriceRaw.replace(/,/g, "")))
-        : null;
+      if (!estimatedPrice) {
+        const metaPriceRaw =
+          extractMetaTag(html, "product:price:amount") ||
+          extractMetaTag(html, "og:price:amount");
+        const metaPrice = metaPriceRaw
+          ? Math.round(Number(metaPriceRaw.replace(/,/g, "")))
+          : null;
 
-      if (ld.price && ld.price > 50 && ld.price < 500000) {
-        estimatedPrice = ld.price;
-      } else if (metaPrice && Number.isFinite(metaPrice) && metaPrice > 50 && metaPrice < 500000) {
-        estimatedPrice = metaPrice;
-      } else {
-        const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
-        if (priceMatch) {
-          const parsed = Number(priceMatch[1].replace(/,/g, ""));
-          if (parsed > 50 && parsed < 500000) estimatedPrice = parsed;
+        if (ld.price && ld.price > 50 && ld.price < 500000) {
+          estimatedPrice = ld.price;
+        } else if (metaPrice && Number.isFinite(metaPrice) && metaPrice > 50 && metaPrice < 500000) {
+          estimatedPrice = metaPrice;
+        } else {
+          const priceMatch = html.match(/₹\s*([\d,]{2,7})/);
+          if (priceMatch) {
+            const parsed = Number(priceMatch[1].replace(/,/g, ""));
+            if (parsed > 50 && parsed < 500000) estimatedPrice = parsed;
+          }
         }
       }
 
-      if (ld.originalPrice && ld.originalPrice > (estimatedPrice || 0) && ld.originalPrice < 500000) {
-        estimatedOriginalPrice = ld.originalPrice;
-      } else {
-        const mrpMatch = html.match(
-          /(?:mrp|maxPrice|listPrice|highPrice|originalPrice)["']?\s*[:=]\s*["']?(\d{2,6})/i
-        );
-        if (mrpMatch?.[1]) {
-          const mrp = Number(mrpMatch[1]);
-          if (mrp > (estimatedPrice || 0) && mrp < 500000) {
-            estimatedOriginalPrice = mrp;
+      if (!estimatedOriginalPrice) {
+        if (ld.originalPrice && ld.originalPrice > (estimatedPrice || 0) && ld.originalPrice < 500000) {
+          estimatedOriginalPrice = ld.originalPrice;
+        } else {
+          const mrpMatch = html.match(
+            /(?:compare_at_price|mrp|maxPrice|listPrice|highPrice|originalPrice)["']?\s*[:=]\s*["']?([\d,.]{2,8})/i
+          );
+          if (mrpMatch?.[1]) {
+            const mrp = Math.round(Number(mrpMatch[1].replace(/,/g, "")));
+            if (mrp > (estimatedPrice || 0) && mrp < 500000) {
+              estimatedOriginalPrice = mrp;
+            }
           }
         }
       }

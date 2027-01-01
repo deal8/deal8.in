@@ -6,6 +6,7 @@ import {
   detectCategoryFromText,
   detectStoreFromUrl,
   extractDealFromUrl,
+  isLikelyProductUrl,
   normalizeProductUrl,
 } from "@/lib/intelligence";
 import { isRealProductImage } from "@/lib/telegram";
@@ -85,6 +86,11 @@ export async function POST(req: NextRequest) {
       const sourceUrl = String(offer.url || targetUrl).trim();
       if (!rawTitle || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
 
+      if (!isLikelyProductUrl(sourceUrl)) {
+        skippedIncomplete++;
+        continue;
+      }
+
       const normTarget = normalizeProductUrl(targetUrl);
       const exists = db.deals.some(
         (d) =>
@@ -111,8 +117,11 @@ export async function POST(req: NextRequest) {
           ? Math.round(draft.estimatedOriginalPrice)
           : dealPrice;
 
-      // Never import fake 1499/999 placeholder deals
-      if (!bestImage || dealPrice <= 0) {
+      const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
+      const discountPercent = calculateDiscount(originalPrice, dealPrice);
+
+      // Never import store logos, fake prices, or 0%-off full-price items without coupon
+      if (!bestImage || dealPrice <= 0 || (discountPercent <= 0 && !hasCoupon)) {
         skippedIncomplete++;
         continue;
       }
@@ -130,7 +139,6 @@ export async function POST(req: NextRequest) {
         `${title} ${offer.description || draft?.description || ""}`,
         store
       );
-      const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
       const newDeal: Deal = {
         id: `deal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

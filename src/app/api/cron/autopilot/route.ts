@@ -6,6 +6,7 @@ import {
   detectCategoryFromText,
   detectStoreFromUrl,
   extractDealFromUrl,
+  isLikelyProductUrl,
   normalizeProductUrl,
 } from "@/lib/intelligence";
 import {
@@ -97,7 +98,7 @@ async function runAutopilot(req: NextRequest) {
   if (apiKey && maxImport > 0) {
     try {
       const res = await fetch(
-        `https://www.cuelinks.com/api/v2/offers.json?per_page=${Math.max(15, maxImport)}`,
+        `https://www.cuelinks.com/api/v2/offers.json?per_page=50`,
         {
           headers: {
             Authorization: `Token token="${apiKey}"`,
@@ -120,6 +121,12 @@ async function runAutopilot(req: NextRequest) {
           const sourceUrl = String(offer.url || targetUrl).trim();
           if (!rawTitle || !targetUrl || !isSafeHttpUrl(targetUrl)) continue;
 
+          // Skip store homepages & generic collection/sale landing pages
+          if (!isLikelyProductUrl(sourceUrl)) {
+            skippedIncomplete++;
+            continue;
+          }
+
           const normTarget = normalizeProductUrl(targetUrl);
           const exists = db.deals.some(
             (d) =>
@@ -128,7 +135,7 @@ async function runAutopilot(req: NextRequest) {
           );
           if (exists) continue;
 
-          // Extract real product metadata & image from merchant URL when possible
+          // Extract real product metadata, Shopify compare_at_price MRP & product image
           const draft = isSafeHttpUrl(sourceUrl)
             ? await extractDealFromUrl(sourceUrl)
             : null;
@@ -146,15 +153,16 @@ async function runAutopilot(req: NextRequest) {
             draft?.estimatedOriginalPrice && draft.estimatedOriginalPrice > dealPrice
               ? Math.round(draft.estimatedOriginalPrice)
               : dealPrice;
+          const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
+          const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
-          // Strict quality rule: skip deals with NO real image OR NO real price
-          if (!bestImage || dealPrice <= 0) {
+          // Strict quality rule: require real product image + real price + (real discount OR coupon)
+          if (!bestImage || dealPrice <= 0 || (discountPercent <= 0 && !hasCoupon)) {
             skippedIncomplete++;
             continue;
           }
 
           const title = (draft?.title || rawTitle).slice(0, 140);
-          const discountPercent = calculateDiscount(originalPrice, dealPrice);
           const baseSlug = slugify(title) || `offer-${Date.now()}`;
           let finalSlug = baseSlug;
           let counter = 2;
