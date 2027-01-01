@@ -84,7 +84,25 @@ export function HomeClient({
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const [noticeBanner, setNoticeBanner] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const { savedIds } = useSavedDeals();
+
+  useEffect(() => {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        // Hysteresis prevents jitter/flicker right at the scroll threshold
+        setIsScrolled((prev) => (prev ? y > 28 : y > 96));
+        ticking = false;
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const isFirstRender = useRef(true);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -194,11 +212,13 @@ export function HomeClient({
         telegramUrl={telegramUrl}
       />
 
-      {/* Sticky Category Bar: crisp icon-above-label on BOTH mobile & desktop, 100% solid 60/120fps zero lag */}
+      {/* Sticky Category Bar: icon-above-label on mobile & desktop at top; icons hide cleanly on scroll with frosted glass */}
       {!activeCollection && !storePageTitle && (
         <nav
           aria-label="Categories"
-          className="sticky top-[106px] md:top-16 z-30 bg-white border-b border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+          className={`sticky top-[106px] md:top-16 z-30 bg-white/95 supports-[backdrop-filter]:bg-white/80 backdrop-blur-md border-b border-slate-200/75 transition-shadow duration-150 ${
+            isScrolled ? "shadow-[0_4px_14px_rgba(15,23,42,0.06)]" : ""
+          }`}
         >
           <div className="max-w-7xl mx-auto px-1 sm:px-6 grid grid-cols-7">
             {CATEGORY_ITEMS.map(({ key, label, shortLabel, Icon }) => {
@@ -208,18 +228,22 @@ export function HomeClient({
                   key={key}
                   type="button"
                   onClick={() => setSelectedCategory(key)}
-                  className={`relative flex flex-col items-center justify-center gap-1 py-2 md:py-2.5 px-0.5 cursor-pointer transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-1 px-0.5 cursor-pointer transition-colors ${
+                    isScrolled ? "py-2.5" : "py-2 md:py-2.5"
+                  } ${
                     active
                       ? "text-orange-600"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <Icon
-                    className={`w-[18px] h-[18px] md:w-5 md:h-5 ${
-                      active ? "text-orange-600" : "text-slate-500"
-                    }`}
-                    strokeWidth={active ? 2.2 : 1.75}
-                  />
+                  {!isScrolled && (
+                    <Icon
+                      className={`w-[18px] h-[18px] md:w-5 md:h-5 ${
+                        active ? "text-orange-600" : "text-slate-500"
+                      }`}
+                      strokeWidth={active ? 2.2 : 1.75}
+                    />
+                  )}
                   <span
                     className={`text-[10.5px] sm:text-xs whitespace-nowrap leading-tight ${
                       active ? "font-bold text-slate-900" : "font-medium"
