@@ -46,6 +46,9 @@ export const metadata: Metadata = {
       "Handpicked Indian e-commerce deals across Amazon, Flipkart, Myntra, Ajio & Nykaa.",
     images: ["/icon-512.png"],
   },
+  other: {
+    "p:domain_verify": "dc68ca59265dc88ba3aa0d81d79fc33a",
+  },
 };
 
 export default function RootLayout({
