@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
-import { readDb } from "@/lib/db";
+import { readDb, writeDb } from "@/lib/db";
 import { isMySqlConfigured } from "@/lib/mysql";
 import {
   TELEGRAM_MAX_DAILY_POSTS,
   TELEGRAM_MIN_DEAL_SCORE,
   TELEGRAM_MIN_DISCOUNT_PERCENT,
   countTelegramPostsLast24h,
+  getConfiguredNicheChannels,
 } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,11 @@ export async function GET() {
   const outOfStockDeals = db.deals.filter(
     (d) => d.status === "out_of_stock"
   ).length;
-  const telegramPosted24h = countTelegramPostsLast24h(db.deals);
+  const telegramPosted24h = countTelegramPostsLast24h(
+    db.deals,
+    db.telegramCapResetAt
+  );
+  const nicheChannels = getConfiguredNicheChannels(db);
 
   return NextResponse.json({
     status: {
@@ -57,7 +62,25 @@ export async function GET() {
       telegramDailyCap: TELEGRAM_MAX_DAILY_POSTS,
       telegramMinDiscount: TELEGRAM_MIN_DISCOUNT_PERCENT,
       telegramMinScore: TELEGRAM_MIN_DEAL_SCORE,
+      nicheChannels,
     },
     logs: Array.isArray(db.automationLogs) ? db.automationLogs : [],
+  });
+}
+
+export async function POST() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = readDb();
+  const nowIso = new Date().toISOString();
+  db.telegramCapResetAt = nowIso;
+  db.telegramChannelPosts = {};
+  writeDb(db);
+
+  return NextResponse.json({
+    ok: true,
+    resetAt: nowIso,
   });
 }

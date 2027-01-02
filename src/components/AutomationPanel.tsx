@@ -39,6 +39,13 @@ interface AutomationResponse {
     telegramDailyCap: number;
     telegramMinDiscount: number;
     telegramMinScore: number;
+    nicheChannels?: {
+      key: string;
+      label: string;
+      chatId: string;
+      posted24h: number;
+      cap: number;
+    }[];
   };
   logs: AutomationRunLog[];
 }
@@ -47,6 +54,7 @@ export function AutomationPanel() {
   const [data, setData] = useState<AutomationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [resettingCap, setResettingCap] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "err";
     text: string;
@@ -126,6 +134,25 @@ export function AutomationPanel() {
     }
   }
 
+  async function handleResetCap() {
+    setResettingCap(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/automation", { method: "POST" });
+      if (res.ok) {
+        setMessage({
+          type: "ok",
+          text: "Telegram 24h cap reset to 0 / 12 for main & all niche channels! (Duplicate blocker stays active.)",
+        });
+        await loadStatus();
+      } else {
+        setMessage({ type: "err", text: "Failed to reset Telegram cap." });
+      }
+    } finally {
+      setResettingCap(false);
+    }
+  }
+
   function copyText(key: string, text: string) {
     navigator.clipboard.writeText(text);
     setCopied(key);
@@ -176,20 +203,42 @@ export function AutomationPanel() {
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-            <Send className="w-3.5 h-3.5 text-sky-600" />
-            Telegram (24h Cap)
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+              <Send className="w-3.5 h-3.5 text-sky-600" />
+              Telegram (24h Cap)
+            </div>
+            <button
+              type="button"
+              disabled={resettingCap}
+              onClick={handleResetCap}
+              className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-orange-100 hover:text-orange-700 text-slate-600 disabled:opacity-50 transition"
+            >
+              {resettingCap ? "..." : "Reset Cap"}
+            </button>
           </div>
           <div className="mt-1 text-2xl font-extrabold text-slate-900">
             {st?.telegramPosted24h ?? 0}
             <span className="text-sm font-semibold text-slate-400">
               {" "}
-              / {st?.telegramDailyCap ?? 8}
+              / {st?.telegramDailyCap ?? 12}
             </span>
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            Only ≥{st?.telegramMinDiscount ?? 40}% off or score ≥{st?.telegramMinScore ?? 72}
+            Only ≥{st?.telegramMinDiscount ?? 50}% off or score ≥{st?.telegramMinScore ?? 78}
           </div>
+          {st?.nicheChannels && st.nicheChannels.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {st.nicheChannels.map((ch) => (
+                <span
+                  key={ch.key}
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-100"
+                >
+                  {ch.label}: {ch.posted24h}/{ch.cap}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4">

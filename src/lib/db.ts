@@ -95,6 +95,14 @@ export function readDb(): DatabaseSchema {
       recentTelegramTitles: Array.isArray(parsed.recentTelegramTitles)
         ? parsed.recentTelegramTitles
         : [],
+      telegramCapResetAt:
+        typeof parsed.telegramCapResetAt === "string"
+          ? parsed.telegramCapResetAt
+          : undefined,
+      telegramChannelPosts:
+        parsed.telegramChannelPosts && typeof parsed.telegramChannelPosts === "object"
+          ? parsed.telegramChannelPosts
+          : {},
     };
     globalForDb.__deal8DbCache = normalized;
     globalForDb.__deal8DbMtimeMs = currentMtime;

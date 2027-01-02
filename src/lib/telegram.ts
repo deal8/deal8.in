@@ -167,8 +167,13 @@ export function evaluateTelegramWorthiness(
   return { worthy: true, demandScore };
 }
 
-export function countTelegramPostsLast24h(deals: Deal[]): number {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+export function countTelegramPostsLast24h(
+  deals: Deal[],
+  resetAtIso?: string
+): number {
+  const rollingCutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const resetMs = resetAtIso ? Date.parse(resetAtIso) : 0;
+  const cutoff = Number.isFinite(resetMs) && resetMs > rollingCutoff ? resetMs : rollingCutoff;
   let count = 0;
   for (const d of deals) {
     if (!d.telegramPostedAt) continue;
@@ -176,6 +181,139 @@ export function countTelegramPostsLast24h(deals: Deal[]): number {
     if (Number.isFinite(t) && t >= cutoff) count++;
   }
   return count;
+}
+
+export function getNicheChannelKey(category: string): string | null {
+  if (category === "Fitness") return "fitness";
+  if (category === "Tech & Gadgets" || category === "Audio") return "tech";
+  if (category === "Fashion") return "fashion";
+  if (category === "Beauty & Grooming") return "beauty";
+  if (category === "Home & Kitchen") return "home";
+  return null;
+}
+
+export function countChannelPostsLast24h(
+  db: DatabaseSchema,
+  channelKey: string
+): number {
+  const rollingCutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const resetMs = db.telegramCapResetAt ? Date.parse(db.telegramCapResetAt) : 0;
+  const cutoff = Number.isFinite(resetMs) && resetMs > rollingCutoff ? resetMs : rollingCutoff;
+  const list = db.telegramChannelPosts?.[channelKey] || [];
+  let count = 0;
+  for (const iso of list) {
+    const t = Date.parse(iso);
+    if (Number.isFinite(t) && t >= cutoff) count++;
+  }
+  return count;
+}
+
+export function recordChannelPost(
+  db: DatabaseSchema,
+  channelKey: string,
+  nowIso: string = new Date().toISOString()
+): void {
+  const rollingCutoff = Date.now() - 24 * 60 * 60 * 1000;
+  db.telegramChannelPosts = db.telegramChannelPosts || {};
+  const prev = (db.telegramChannelPosts[channelKey] || []).filter((iso) => {
+    const t = Date.parse(iso);
+    return Number.isFinite(t) && t >= rollingCutoff;
+  });
+  db.telegramChannelPosts[channelKey] = [nowIso, ...prev].slice(0, 50);
+}
+
+export function getConfiguredNicheChannels(
+  db: DatabaseSchema
+): { key: string; label: string; chatId: string; posted24h: number; cap: number }[] {
+  const defs: { key: string; label: string; chatId: string }[] = [
+    {
+      key: "fitness",
+      label: "Fitness",
+      chatId: (db.settings.telegramFitnessChatId || process.env.TELEGRAM_FITNESS_CHAT_ID || "").trim(),
+    },
+    {
+      key: "tech",
+      label: "Tech",
+      chatId: (db.settings.telegramTechChatId || process.env.TELEGRAM_TECH_CHAT_ID || "").trim(),
+    },
+    {
+      key: "fashion",
+      label: "Fashion",
+      chatId: (db.settings.telegramFashionChatId || process.env.TELEGRAM_FASHION_CHAT_ID || "").trim(),
+    },
+    {
+      key: "beauty",
+      label: "Beauty",
+      chatId: (db.settings.telegramBeautyChatId || process.env.TELEGRAM_BEAUTY_CHAT_ID || "").trim(),
+    },
+    {
+      key: "home",
+      label: "Home",
+      chatId: (db.settings.telegramHomeChatId || process.env.TELEGRAM_HOME_CHAT_ID || "").trim(),
+    },
+  ];
+  return defs
+    .filter((d) => Boolean(d.chatId))
+    .map((d) => ({
+      ...d,
+      posted24h: countChannelPostsLast24h(db, d.key),
+      cap: TELEGRAM_MAX_DAILY_POSTS,
+    }));
+}
+
+export async function publishDealToSingleChannel(
+  deal: Deal,
+  chatId: string,
+  settings?: SiteSettings
+): Promise<TelegramPublishResult> {
+  const { botToken } = getTelegramCredentials(settings);
+  if (!botToken || !chatId) {
+    return { ok: false, skipped: true, error: "Telegram not configured." };
+  }
+  const goUrl = `https://deal8.in/go/${deal.slug}?src=telegram`;
+  const pageUrl = `https://deal8.in/deal/${deal.slug}`;
+  const safeTitle = escapeHtml(deal.title);
+  const couponLine = deal.couponCode
+    ? `\n🎟️ Coupon: <code>${escapeHtml(deal.couponCode)}</code>`
+    : "";
+  const priceLine =
+    deal.originalPrice > deal.dealPrice && deal.discountPercent > 0
+      ? `💰 Deal Price: <b>${formatINR(deal.dealPrice)}</b> (MRP <s>${formatINR(deal.originalPrice)}</s> • <b>${deal.discountPercent}% OFF</b>)`
+      : `💰 Deal Price: <b>${formatINR(deal.dealPrice)}</b>`;
+  const caption = `🔥 <b>${safeTitle}</b>\n\n${priceLine}\n🏪 Store: ${escapeHtml(deal.primaryStore)}${couponLine}\n\n👉 <a href="${goUrl}">Grab Deal Now</a> • <a href="${pageUrl}">Price History</a>`;
+  const usePhoto = isRealProductImage(deal.imageUrl);
+  const endpoint = usePhoto
+    ? `https://api.telegram.org/bot${botToken}/sendPhoto`
+    : `https://api.telegram.org/bot${botToken}/sendMessage`;
+  const payload = usePhoto
+    ? {
+        chat_id: chatId,
+        photo: deal.imageUrl,
+        caption,
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[{ text: "🔥 Grab Deal", url: goUrl }]] },
+      }
+    : {
+        chat_id: chatId,
+        text: caption,
+        parse_mode: "HTML",
+        disable_web_page_preview: false,
+      };
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
+    });
+    const json = (await res.json()) as { ok?: boolean; description?: string };
+    if (!res.ok || !json.ok) {
+      return { ok: false, error: json.description || "Telegram rejected post." };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Telegram request failed." };
+  }
 }
 
 const DUP_STOP_WORDS = new Set([

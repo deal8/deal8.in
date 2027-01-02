@@ -173,4 +173,6 @@ export interface DatabaseSchema {
   lastAutopilotSource?: "cuelinks" | "rss";
   lastWeeklyRecapKey?: string;
   recentTelegramTitles?: { title: string; postedAt: string }[];
+  telegramCapResetAt?: string;
+  telegramChannelPosts?: Record<string, string[]>;
 }

@@ -16,11 +16,15 @@ import {
   computeTelegramDemandScore,
   countTelegramPostsLast24h,
   evaluateTelegramWorthiness,
+  getConfiguredNicheChannels,
+  getNicheChannelKey,
   getWeeklyRecapKeyIST,
   isRealProductImage,
   isTelegramQuietHoursIST,
+  publishDealToSingleChannel,
   publishDealToTelegram,
   publishWeeklyRecapToTelegram,
+  recordChannelPost,
   recordTelegramPostedTitle,
   wasSimilarDealPostedRecently,
 } from "@/lib/telegram";
@@ -474,8 +478,9 @@ async function runAutopilot(req: NextRequest) {
   }
 
   // 3) Telegram Anti-Spam + High-Demand-Only + Night Quiet Hours (11 PM - 8 AM IST)
+  // Each Telegram channel (main + each niche channel) gets its own independent 12/24h cap!
   const quietHours = isTelegramQuietHoursIST(now);
-  const postedLast24h = countTelegramPostsLast24h(db.deals);
+  const postedLast24h = countTelegramPostsLast24h(db.deals, db.telegramCapResetAt);
   const remainingDailyBudget = Math.max(0, TELEGRAM_MAX_DAILY_POSTS - postedLast24h);
   const allowedTgPosts = quietHours ? 0 : Math.min(maxTgPosts, remainingDailyBudget);
 
@@ -513,7 +518,29 @@ async function runAutopilot(req: NextRequest) {
     if (tg.ok) {
       deal.telegramPostedAt = nowIso;
       recordTelegramPostedTitle(db, deal.title, nowIso);
+      const nicheKey = getNicheChannelKey(deal.category);
+      if (nicheKey) recordChannelPost(db, nicheKey, nowIso);
       telegramPosted++;
+    }
+  }
+
+  // 3a) Independent niche-channel posting (even if main @deal8in already hit 12/12 today!)
+  if (!quietHours) {
+    const nicheChannels = getConfiguredNicheChannels(db);
+    for (const ch of nicheChannels) {
+      if (ch.posted24h >= ch.cap) continue;
+      const nichePick = candidates.find((d) => {
+        if (getNicheChannelKey(d.category) !== ch.key) return false;
+        if (d.telegramPostedAt) return false;
+        if (!evaluateTelegramWorthiness(d).worthy) return false;
+        return !wasSimilarDealPostedRecently(d.title, db);
+      });
+      if (nichePick) {
+        const res = await publishDealToSingleChannel(nichePick, ch.chatId, db.settings);
+        if (res.ok) {
+          recordChannelPost(db, ch.key, nowIso);
+        }
+      }
     }
   }
 

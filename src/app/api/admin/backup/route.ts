@@ -70,6 +70,14 @@ export async function POST(req: NextRequest) {
       recentTelegramTitles: Array.isArray(body.recentTelegramTitles)
         ? body.recentTelegramTitles
         : current.recentTelegramTitles,
+      telegramCapResetAt:
+        typeof body.telegramCapResetAt === "string"
+          ? body.telegramCapResetAt
+          : current.telegramCapResetAt,
+      telegramChannelPosts:
+        body.telegramChannelPosts && typeof body.telegramChannelPosts === "object"
+          ? body.telegramChannelPosts
+          : current.telegramChannelPosts,
     });
 
     return NextResponse.json({
