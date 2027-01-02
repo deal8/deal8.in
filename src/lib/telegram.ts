@@ -255,6 +255,22 @@ export function getTelegramCredentials(settings?: SiteSettings): {
   };
 }
 
+/**
+ * Optional niche Telegram channel auto-routing by deal category.
+ * Same bot posts to both main @deal8in AND matching niche channel (if configured).
+ */
+export function getCategoryTelegramChatId(category: string): string {
+  const map: Record<string, string | undefined> = {
+    Fitness: process.env.TELEGRAM_FITNESS_CHAT_ID,
+    "Tech & Gadgets": process.env.TELEGRAM_TECH_CHAT_ID,
+    Audio: process.env.TELEGRAM_TECH_CHAT_ID,
+    Fashion: process.env.TELEGRAM_FASHION_CHAT_ID,
+    "Beauty & Grooming": process.env.TELEGRAM_BEAUTY_CHAT_ID,
+    "Home & Kitchen": process.env.TELEGRAM_HOME_CHAT_ID,
+  };
+  return (map[category] || "").trim();
+}
+
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -343,12 +359,34 @@ ${priceLine}
           }
         );
         const fbJson = (await fallbackRes.json()) as { ok?: boolean; description?: string };
-        if (fallbackRes.ok && fbJson.ok) return { ok: true };
+        if (!fallbackRes.ok || !fbJson.ok) {
+          return {
+            ok: false,
+            error: tgJson.description || "Telegram API rejected the post.",
+          };
+        }
+      } else {
+        return {
+          ok: false,
+          error: tgJson.description || "Telegram API rejected the post.",
+        };
       }
-      return {
-        ok: false,
-        error: tgJson.description || "Telegram API rejected the post.",
-      };
+    }
+
+    // Automatically cross-post to matching niche Telegram channel (if configured)
+    const nicheChatId = getCategoryTelegramChatId(deal.category);
+    if (nicheChatId && nicheChatId !== chatId) {
+      const nichePayload = { ...payload, chat_id: nicheChatId };
+      try {
+        await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nichePayload),
+          signal: AbortSignal.timeout(6000),
+        });
+      } catch {
+        // Niche cross-post failure should never fail the main channel post
+      }
     }
 
     return { ok: true };
