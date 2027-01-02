@@ -45,6 +45,15 @@ export function countPostsLast24h(
   return count;
 }
 
+function isMetaCompatibleImage(url: string | undefined): boolean {
+  if (!isRealProductImage(url) || !url) return false;
+  const clean = url.split("?")[0].toLowerCase();
+  if (clean.endsWith(".webp") || clean.endsWith(".gif") || clean.endsWith(".svg")) {
+    return false;
+  }
+  return true;
+}
+
 export function pickTopMetaCandidates(
   deals: Deal[],
   field: "instagramPostedAt" | "facebookPostedAt",
@@ -53,6 +62,9 @@ export function pickTopMetaCandidates(
   return deals
     .filter((d) => {
       if (d[field]) return false;
+      if (field === "instagramPostedAt" && !isMetaCompatibleImage(d.imageUrl)) {
+        return false;
+      }
       return evaluateTelegramWorthiness(d, { allowAlreadyPosted: true }).worthy;
     })
     .sort(
@@ -342,6 +354,9 @@ export async function publishCarouselToInstagram(
           parentJson.error?.message || "Instagram failed to create carousel container.",
       };
     }
+
+    // Brief pause so Meta finishes assembling the carousel container before publishing
+    await new Promise((r) => setTimeout(r, 2000));
 
     // Step 3: Publish carousel
     const pubRes = await fetch(

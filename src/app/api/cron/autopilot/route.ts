@@ -129,6 +129,7 @@ async function runAutopilot(req: NextRequest) {
   let nextPage = startPage;
 
   const rssFeeds = getConfiguredRssFeeds();
+  const scanBudgetMs = getMetaConfig().accessToken ? 15000 : OFFER_SCAN_TIME_BUDGET_MS;
   const sourceParam = (req.nextUrl.searchParams.get("source") || "cuelinks").toLowerCase();
   let runCuelinks = true;
   let runRss = false;
@@ -256,7 +257,7 @@ async function runAutopilot(req: NextRequest) {
         // so Hostinger & cron-job.org never hit a 30s gateway timeout!
         for (let b = 0; b < eligibleOffers.length; b += OFFER_BATCH_SIZE) {
           if (newlyImported.length >= cuelinksLimit) break;
-          if (Date.now() - scanStartMs >= OFFER_SCAN_TIME_BUDGET_MS) break;
+          if (Date.now() - scanStartMs >= scanBudgetMs) break;
 
           const batch = eligibleOffers.slice(b, b + OFFER_BATCH_SIZE);
           const drafts = await Promise.all(
