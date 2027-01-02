@@ -28,6 +28,8 @@ import {
   countPostsLast24h,
   getMetaConfig,
   pickBestMetaCandidate,
+  pickTopMetaCandidates,
+  publishCarouselToInstagram,
   publishDealToFacebookPage,
   publishDealToInstagram,
 } from "@/lib/meta";
@@ -525,11 +527,17 @@ async function runAutopilot(req: NextRequest) {
       metaCfg.igUserId &&
       countPostsLast24h(db.deals, "instagramPostedAt") < IG_MAX_DAILY_POSTS
     ) {
-      const igDeal = pickBestMetaCandidate(db.deals, "instagramPostedAt");
-      if (igDeal) {
-        const igRes = await publishDealToInstagram(igDeal);
+      const igCandidates = pickTopMetaCandidates(db.deals, "instagramPostedAt", 4);
+      if (igCandidates.length >= 2) {
+        const igRes = await publishCarouselToInstagram(igCandidates);
         if (igRes.ok) {
-          igDeal.instagramPostedAt = nowIso;
+          for (const d of igCandidates) d.instagramPostedAt = nowIso;
+          instagramPosted = true;
+        }
+      } else if (igCandidates.length === 1) {
+        const igRes = await publishDealToInstagram(igCandidates[0]);
+        if (igRes.ok) {
+          igCandidates[0].instagramPostedAt = nowIso;
           instagramPosted = true;
         }
       }

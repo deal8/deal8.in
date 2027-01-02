@@ -45,11 +45,12 @@ export function countPostsLast24h(
   return count;
 }
 
-export function pickBestMetaCandidate(
+export function pickTopMetaCandidates(
   deals: Deal[],
-  field: "instagramPostedAt" | "facebookPostedAt"
-): Deal | null {
-  const eligible = deals
+  field: "instagramPostedAt" | "facebookPostedAt",
+  limit = 5
+): Deal[] {
+  return deals
     .filter((d) => {
       if (d[field]) return false;
       return evaluateTelegramWorthiness(d, { allowAlreadyPosted: true }).worthy;
@@ -59,8 +60,15 @@ export function pickBestMetaCandidate(
         computeTelegramDemandScore(b) +
         computeDealScore(b).score -
         (computeTelegramDemandScore(a) + computeDealScore(a).score)
-    );
-  return eligible[0] || null;
+    )
+    .slice(0, limit);
+}
+
+export function pickBestMetaCandidate(
+  deals: Deal[],
+  field: "instagramPostedAt" | "facebookPostedAt"
+): Deal | null {
+  return pickTopMetaCandidates(deals, field, 1)[0] || null;
 }
 
 function buildCategoryHashtag(category: string): string {
@@ -237,6 +245,134 @@ export async function publishDealToInstagram(
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Instagram request failed.",
+    };
+  }
+}
+
+/**
+ * Publishes a multi-slide Instagram Carousel (2–5 top high-demand deals in one post!)
+ * Carousels drive much higher saves, swipe dwell time & organic reach on Instagram.
+ */
+export async function publishCarouselToInstagram(
+  deals: Deal[]
+): Promise<MetaPublishResult> {
+  const { accessToken, igUserId } = getMetaConfig();
+  if (!accessToken || !igUserId) {
+    return { ok: false, skipped: true, error: "Instagram not configured." };
+  }
+
+  const validDeals = deals
+    .filter((d) => isRealProductImage(d.imageUrl))
+    .slice(0, 5);
+  if (validDeals.length === 0) {
+    return { ok: false, skipped: true, error: "No valid deal images." };
+  }
+  if (validDeals.length === 1) {
+    return publishDealToInstagram(validDeals[0]);
+  }
+
+  const dealLines = validDeals.map(
+    (d, i) =>
+      `${i + 1}️⃣ ${d.title.slice(0, 52)} — ${formatINR(d.dealPrice)} (${d.discountPercent}% OFF • ${d.primaryStore})`
+  );
+
+  const caption = [
+    `🔥 Top ${validDeals.length} Verified Loot Deals Right Now! (Swipe →)`,
+    "",
+    ...dealLines,
+    "",
+    `🔗 Grab any deal from link in bio → deal8.in`,
+    `📌 Save this post so you don't miss these drops!`,
+    "",
+    `#deal8in #DealsIndia #LootDeals #OnlineShoppingIndia #TopDeals`,
+  ].join("\n");
+
+  try {
+    // Step 1: Create child item containers in parallel
+    const childIds: string[] = [];
+    const childResults = await Promise.all(
+      validDeals.map(async (deal) => {
+        const res = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${igUserId}/media`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image_url: deal.imageUrl,
+              is_carousel_item: true,
+              access_token: accessToken,
+            }),
+            signal: AbortSignal.timeout(10000),
+          }
+        );
+        const json = (await res.json()) as { id?: string; error?: { message?: string } };
+        return res.ok && json.id ? json.id : null;
+      })
+    );
+    for (const id of childResults) {
+      if (id) childIds.push(id);
+    }
+    if (childIds.length < 2) {
+      return publishDealToInstagram(validDeals[0]);
+    }
+
+    // Step 2: Create parent carousel container
+    const parentRes = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${igUserId}/media`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          media_type: "CAROUSEL",
+          children: childIds.join(","),
+          caption,
+          access_token: accessToken,
+        }),
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+    const parentJson = (await parentRes.json()) as {
+      id?: string;
+      error?: { message?: string };
+    };
+    if (!parentRes.ok || parentJson.error || !parentJson.id) {
+      return {
+        ok: false,
+        error:
+          parentJson.error?.message || "Instagram failed to create carousel container.",
+      };
+    }
+
+    // Step 3: Publish carousel
+    const pubRes = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${igUserId}/media_publish`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          creation_id: parentJson.id,
+          access_token: accessToken,
+        }),
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+    const pubJson = (await pubRes.json()) as {
+      id?: string;
+      error?: { message?: string };
+    };
+    if (!pubRes.ok || pubJson.error || !pubJson.id) {
+      return {
+        ok: false,
+        error:
+          pubJson.error?.message || "Instagram failed to publish carousel.",
+      };
+    }
+
+    return { ok: true, postId: pubJson.id };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Instagram carousel request failed.",
     };
   }
 }
