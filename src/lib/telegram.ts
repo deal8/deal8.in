@@ -160,23 +160,21 @@ export function evaluateTelegramWorthiness(
     };
   }
 
-  const highDiscount = deal.discountPercent >= TELEGRAM_MIN_DISCOUNT_PERCENT;
-  const highScore = dealScore >= TELEGRAM_MIN_DEAL_SCORE;
   const strongBrandedDrop = deal.discountPercent >= 35 && demandScore >= 60;
+  const highDemandDrop =
+    (deal.discountPercent >= TELEGRAM_MIN_DISCOUNT_PERCENT ||
+      dealScore >= TELEGRAM_MIN_DEAL_SCORE) &&
+    demandScore >= 45;
+  const killerD2CDrop =
+    deal.discountPercent >= 50 &&
+    dealScore >= 75 &&
+    demandScore >= TELEGRAM_MIN_DEMAND_SCORE;
 
-  if (!highDiscount && !highScore && !strongBrandedDrop) {
+  if (!strongBrandedDrop && !highDemandDrop && !killerD2CDrop) {
     return {
       worthy: false,
       demandScore,
-      reason: `Below Telegram bar (${deal.discountPercent}% off, score ${dealScore}/100, demand ${demandScore}/100).`,
-    };
-  }
-
-  if (demandScore < TELEGRAM_MIN_DEMAND_SCORE) {
-    return {
-      worthy: false,
-      demandScore,
-      reason: `Low demand score (${demandScore}/100 < ${TELEGRAM_MIN_DEMAND_SCORE}) — saved to website only.`,
+      reason: `Below Telegram bar (${deal.discountPercent}% off, score ${dealScore}/100, demand ${demandScore}/100) — saved to website only.`,
     };
   }
 
