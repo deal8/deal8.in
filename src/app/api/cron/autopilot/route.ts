@@ -70,6 +70,7 @@ function safeIntParam(
   min: number,
   max: number
 ): number {
+  if (raw === null || raw.trim() === "") return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.floor(n)));
