@@ -11,7 +11,7 @@ export interface TelegramPublishResult {
 export const TELEGRAM_MIN_DISCOUNT_PERCENT = 50;
 export const TELEGRAM_MIN_DEAL_SCORE = 78;
 export const TELEGRAM_MIN_PRICE_INR = 249;
-export const TELEGRAM_MIN_DEMAND_SCORE = 45;
+export const TELEGRAM_MIN_DEMAND_SCORE = 30;
 export const TELEGRAM_MAX_DAILY_POSTS = 12;
 export const TELEGRAM_QUIET_START_HOUR_IST = 23; // 11:00 PM IST
 export const TELEGRAM_QUIET_END_HOUR_IST = 8; // 8:00 AM IST
