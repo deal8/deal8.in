@@ -92,6 +92,9 @@ export function readDb(): DatabaseSchema {
         typeof parsed.lastWeeklyRecapKey === "string"
           ? parsed.lastWeeklyRecapKey
           : undefined,
+      recentTelegramTitles: Array.isArray(parsed.recentTelegramTitles)
+        ? parsed.recentTelegramTitles
+        : [],
     };
     globalForDb.__deal8DbCache = normalized;
     globalForDb.__deal8DbMtimeMs = currentMtime;

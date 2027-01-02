@@ -67,6 +67,9 @@ export async function POST(req: NextRequest) {
         typeof body.lastWeeklyRecapKey === "string"
           ? body.lastWeeklyRecapKey
           : current.lastWeeklyRecapKey,
+      recentTelegramTitles: Array.isArray(body.recentTelegramTitles)
+        ? body.recentTelegramTitles
+        : current.recentTelegramTitles,
     });
 
     return NextResponse.json({

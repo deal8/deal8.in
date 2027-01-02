@@ -1,6 +1,6 @@
 import { formatINR } from "./affiliate";
 import { computeDealScore } from "./intelligence";
-import { Deal, SiteSettings } from "./types";
+import { Deal, DatabaseSchema, SiteSettings } from "./types";
 
 export interface TelegramPublishResult {
   ok: boolean;
@@ -176,6 +176,72 @@ export function countTelegramPostsLast24h(deals: Deal[]): number {
     if (Number.isFinite(t) && t >= cutoff) count++;
   }
   return count;
+}
+
+const DUP_STOP_WORDS = new Set([
+  "for", "the", "and", "with", "pack", "set", "off", "men", "women", "mens",
+  "womens", "unisex", "buy", "get", "free", "combo", "new", "online", "best",
+  "price", "india", "size", "color", "black", "white", "blue", "red", "green",
+]);
+
+function normalizeTitleTokens(title: string): Set<string> {
+  return new Set(
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length >= 2 && !DUP_STOP_WORDS.has(t))
+  );
+}
+
+function titlesLookSimilar(a: string, b: string): boolean {
+  const ta = normalizeTitleTokens(a);
+  const tb = normalizeTitleTokens(b);
+  if (ta.size === 0 || tb.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase();
+  let overlap = 0;
+  for (const tok of ta) {
+    if (tb.has(tok)) overlap++;
+  }
+  const union = ta.size + tb.size - overlap;
+  const jaccard = union > 0 ? overlap / union : 0;
+  const containment = overlap / Math.min(ta.size, tb.size);
+  return jaccard >= 0.65 || (overlap >= 3 && containment >= 0.8);
+}
+
+/**
+ * Checks if the exact or a very similar product title was already posted
+ * to Telegram within the last 14 days — even if deleted & re-imported!
+ */
+export function wasSimilarDealPostedRecently(
+  title: string,
+  db: DatabaseSchema,
+  days = 14
+): boolean {
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const history = Array.isArray(db.recentTelegramTitles) ? db.recentTelegramTitles : [];
+  for (const item of history) {
+    const t = Date.parse(item.postedAt);
+    if (Number.isFinite(t) && t >= cutoff && titlesLookSimilar(title, item.title)) {
+      return true;
+    }
+  }
+  for (const d of db.deals) {
+    if (!d.telegramPostedAt) continue;
+    const t = Date.parse(d.telegramPostedAt);
+    if (Number.isFinite(t) && t >= cutoff && titlesLookSimilar(title, d.title)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function recordTelegramPostedTitle(
+  db: DatabaseSchema,
+  title: string,
+  nowIso: string = new Date().toISOString()
+): void {
+  const prev = Array.isArray(db.recentTelegramTitles) ? db.recentTelegramTitles : [];
+  db.recentTelegramTitles = [{ title, postedAt: nowIso }, ...prev].slice(0, 120);
 }
 
 export function getTelegramCredentials(settings?: SiteSettings): {

@@ -21,6 +21,8 @@ import {
   isTelegramQuietHoursIST,
   publishDealToTelegram,
   publishWeeklyRecapToTelegram,
+  recordTelegramPostedTitle,
+  wasSimilarDealPostedRecently,
 } from "@/lib/telegram";
 import {
   FB_MAX_DAILY_POSTS,
@@ -91,7 +93,7 @@ async function runAutopilot(req: NextRequest) {
   );
   const maxImport = safeIntParam(req.nextUrl.searchParams.get("limit"), 12, 0, 20);
   const pagesToScan = safeIntParam(req.nextUrl.searchParams.get("pages"), 3, 1, 5);
-  const maxTgPosts = safeIntParam(req.nextUrl.searchParams.get("tgLimit"), 2, 0, 5);
+  const maxTgPosts = safeIntParam(req.nextUrl.searchParams.get("tgLimit"), 1, 0, 5);
 
   const db = readDb();
   const now = new Date();
@@ -500,10 +502,17 @@ async function runAutopilot(req: NextRequest) {
       }
       continue;
     }
+    if (wasSimilarDealPostedRecently(deal.title, db)) {
+      if (newlyImported.some((n) => n.id === deal.id)) {
+        telegramSkippedLowQuality++;
+      }
+      continue;
+    }
 
     const tg = await publishDealToTelegram(deal, db.settings);
     if (tg.ok) {
       deal.telegramPostedAt = nowIso;
+      recordTelegramPostedTitle(db, deal.title, nowIso);
       telegramPosted++;
     }
   }

@@ -167,4 +167,5 @@ export interface DatabaseSchema {
   cuelinksNextPage?: number;
   lastAutopilotSource?: "cuelinks" | "rss";
   lastWeeklyRecapKey?: string;
+  recentTelegramTitles?: { title: string; postedAt: string }[];
 }
