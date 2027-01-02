@@ -312,14 +312,49 @@ async function runAutopilot(req: NextRequest) {
             const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
             const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
-            // Website quality rule: require real product image + real price + (at least 10% OFF OR coupon)
+            const title = (draft?.title || rawTitle).slice(0, 140);
+            const store = detectStoreFromUrl(sourceUrl || targetUrl);
+
+            // Website quality rule: require real product image + real price +
+            // (10%+ OFF, OR coupon, OR high-demand hype product with low/any discount).
             // Telegram keeps its own stricter quality gates separately.
-            if (!bestImage || dealPrice <= 0 || (discountPercent < 10 && !hasCoupon)) {
+            if (!bestImage || dealPrice <= 0) {
+              skippedIncomplete++;
+              continue;
+            }
+            const demandScore = computeTelegramDemandScore({
+              id: "",
+              slug: "",
+              title,
+              description: "",
+              highlights: [],
+              imageUrl: bestImage,
+              category: "Tech & Gadgets",
+              originalPrice,
+              dealPrice,
+              discountPercent,
+              priceHistory: [],
+              primaryStore: store,
+              primaryUrl: sourceUrl || targetUrl,
+              collections: [],
+              status: "active",
+              clicks: 0,
+              reportCount: 0,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            });
+            const isHypeProductDrop = demandScore >= 40 && discountPercent >= 3;
+            const isMegaHypeProduct = demandScore >= 55;
+            if (
+              discountPercent < 10 &&
+              !hasCoupon &&
+              !isHypeProductDrop &&
+              !isMegaHypeProduct
+            ) {
               skippedIncomplete++;
               continue;
             }
 
-            const title = (draft?.title || rawTitle).slice(0, 140);
             const normScrapedTitle = title.trim().toLowerCase();
             const normSourceUrl = normalizeProductUrl(sourceUrl || targetUrl);
             const baseSlug = slugify(title) || `offer-${Date.now()}`;
@@ -343,7 +378,6 @@ async function runAutopilot(req: NextRequest) {
               finalSlug = `${baseSlug}-${counter++}`;
             }
 
-            const store = detectStoreFromUrl(sourceUrl || targetUrl);
             const classified = classifyCategoryWithConfidence(title, store, {
               url: sourceUrl || targetUrl,
               description: String(offer.description || draft?.description || ""),
