@@ -1676,7 +1676,7 @@ export function AdminDashboard({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Telegram Channel Chat ID
+                  Telegram Channel Chat ID (Main)
                 </label>
                 <input
                   type="text"
@@ -1690,6 +1690,105 @@ export function AdminDashboard({
                   placeholder="@deal8in or -100..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
                 />
+              </div>
+            </div>
+
+            {/* Optional Niche Telegram Channels (Auto-Routing by Category) */}
+            <div className="pt-4 mt-2 border-t border-slate-100 space-y-3">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Niche Telegram Channels (Optional Auto-Routing)
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Add your same Telegram bot as Admin in any niche channel below — matching category deals will auto cross-post there too.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Fitness / Gym Deals Channel
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.telegramFitnessChatId || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        telegramFitnessChatId: e.target.value,
+                      })
+                    }
+                    placeholder="@deal8fitness"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Tech &amp; Audio Deals Channel
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.telegramTechChatId || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        telegramTechChatId: e.target.value,
+                      })
+                    }
+                    placeholder="@deal8tech"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Fashion Deals Channel
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.telegramFashionChatId || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        telegramFashionChatId: e.target.value,
+                      })
+                    }
+                    placeholder="@deal8fashion"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Beauty &amp; Grooming Channel
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.telegramBeautyChatId || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        telegramBeautyChatId: e.target.value,
+                      })
+                    }
+                    placeholder="@deal8beauty"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Home &amp; Kitchen Channel
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.telegramHomeChatId || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        telegramHomeChatId: e.target.value,
+                      })
+                    }
+                    placeholder="@deal8home"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
               </div>
             </div>
 

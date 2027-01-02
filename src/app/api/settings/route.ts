@@ -12,6 +12,11 @@ const ALLOWED_SETTINGS_KEYS = [
   "whatsappChannelUrl",
   "telegramBotToken",
   "telegramChatId",
+  "telegramFitnessChatId",
+  "telegramTechChatId",
+  "telegramFashionChatId",
+  "telegramBeautyChatId",
+  "telegramHomeChatId",
   "contactEmail",
 ] as const;
 

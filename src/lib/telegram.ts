@@ -259,14 +259,17 @@ export function getTelegramCredentials(settings?: SiteSettings): {
  * Optional niche Telegram channel auto-routing by deal category.
  * Same bot posts to both main @deal8in AND matching niche channel (if configured).
  */
-export function getCategoryTelegramChatId(category: string): string {
+export function getCategoryTelegramChatId(
+  category: string,
+  settings?: SiteSettings
+): string {
   const map: Record<string, string | undefined> = {
-    Fitness: process.env.TELEGRAM_FITNESS_CHAT_ID,
-    "Tech & Gadgets": process.env.TELEGRAM_TECH_CHAT_ID,
-    Audio: process.env.TELEGRAM_TECH_CHAT_ID,
-    Fashion: process.env.TELEGRAM_FASHION_CHAT_ID,
-    "Beauty & Grooming": process.env.TELEGRAM_BEAUTY_CHAT_ID,
-    "Home & Kitchen": process.env.TELEGRAM_HOME_CHAT_ID,
+    Fitness: settings?.telegramFitnessChatId || process.env.TELEGRAM_FITNESS_CHAT_ID,
+    "Tech & Gadgets": settings?.telegramTechChatId || process.env.TELEGRAM_TECH_CHAT_ID,
+    Audio: settings?.telegramTechChatId || process.env.TELEGRAM_TECH_CHAT_ID,
+    Fashion: settings?.telegramFashionChatId || process.env.TELEGRAM_FASHION_CHAT_ID,
+    "Beauty & Grooming": settings?.telegramBeautyChatId || process.env.TELEGRAM_BEAUTY_CHAT_ID,
+    "Home & Kitchen": settings?.telegramHomeChatId || process.env.TELEGRAM_HOME_CHAT_ID,
   };
   return (map[category] || "").trim();
 }
@@ -374,7 +377,7 @@ ${priceLine}
     }
 
     // Automatically cross-post to matching niche Telegram channel (if configured)
-    const nicheChatId = getCategoryTelegramChatId(deal.category);
+    const nicheChatId = getCategoryTelegramChatId(deal.category, settings);
     if (nicheChatId && nicheChatId !== chatId) {
       const nichePayload = { ...payload, chat_id: nicheChatId };
       try {

@@ -94,6 +94,11 @@ export interface SiteSettings {
   telegramChannelUrl: string;
   telegramBotToken?: string;
   telegramChatId?: string;
+  telegramFitnessChatId?: string;
+  telegramTechChatId?: string;
+  telegramFashionChatId?: string;
+  telegramBeautyChatId?: string;
+  telegramHomeChatId?: string;
   whatsappChannelUrl: string;
   contactEmail: string;
 }
