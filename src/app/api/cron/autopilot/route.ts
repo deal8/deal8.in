@@ -76,6 +76,10 @@ function safeIntParam(
   return Math.min(max, Math.max(min, Math.floor(n)));
 }
 
+const autopilotGlobal = globalThis as typeof globalThis & {
+  __deal8AutopilotStartedAt?: number;
+};
+
 async function runAutopilot(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization");
@@ -88,6 +92,19 @@ async function runAutopilot(req: NextRequest) {
   if (!isAdmin && !isCronAuth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Prevent overlapping cron + manual admin runs from double-importing or double-posting to Telegram
+  const runningSince = autopilotGlobal.__deal8AutopilotStartedAt || 0;
+  if (runningSince && Date.now() - runningSince < 90000) {
+    return NextResponse.json({
+      ok: true,
+      skipped: true,
+      reason: "autopilot_already_running",
+    });
+  }
+  autopilotGlobal.__deal8AutopilotStartedAt = Date.now();
+
+  try {
 
   const expireDays = safeIntParam(req.nextUrl.searchParams.get("expireDays"), 7, 1, 90);
   const removeDays = safeIntParam(
@@ -303,7 +320,23 @@ async function runAutopilot(req: NextRequest) {
             }
 
             const title = (draft?.title || rawTitle).slice(0, 140);
+            const normScrapedTitle = title.trim().toLowerCase();
+            const normSourceUrl = normalizeProductUrl(sourceUrl || targetUrl);
             const baseSlug = slugify(title) || `offer-${Date.now()}`;
+
+            // Post-scrape deduplication: catches two different Cuelinks offers pointing to the same product
+            const isDuplicateProduct = db.deals.some((d) => {
+              if (d.title.trim().toLowerCase() === normScrapedTitle) return true;
+              if (normSourceUrl && normalizeProductUrl(d.primaryUrl) === normSourceUrl) return true;
+              if (d.imageUrl === bestImage && d.dealPrice === dealPrice) return true;
+              if (d.slug === baseSlug && d.dealPrice === dealPrice) return true;
+              return false;
+            });
+            if (isDuplicateProduct) {
+              skippedDuplicate++;
+              continue;
+            }
+
             let finalSlug = baseSlug;
             let counter = 2;
             while (db.deals.some((d) => d.slug === finalSlug)) {
@@ -669,6 +702,9 @@ async function runAutopilot(req: NextRequest) {
     totalActiveDeals,
     runLog,
   });
+  } finally {
+    autopilotGlobal.__deal8AutopilotStartedAt = 0;
+  }
 }
 
 export async function GET(req: NextRequest) {
