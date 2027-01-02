@@ -295,8 +295,9 @@ async function runAutopilot(req: NextRequest) {
             const hasCoupon = Boolean(offer.coupon_code && String(offer.coupon_code).trim());
             const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
-            // Strict quality rule: require real product image + real price + (at least 15% OFF OR coupon)
-            if (!bestImage || dealPrice <= 0 || (discountPercent < 15 && !hasCoupon)) {
+            // Website quality rule: require real product image + real price + (at least 10% OFF OR coupon)
+            // Telegram keeps its own stricter quality gates separately.
+            if (!bestImage || dealPrice <= 0 || (discountPercent < 10 && !hasCoupon)) {
               skippedIncomplete++;
               continue;
             }
@@ -416,7 +417,7 @@ async function runAutopilot(req: NextRequest) {
               : dealPrice;
           const discountPercent = calculateDiscount(originalPrice, dealPrice);
 
-          if (!bestImage || dealPrice <= 0 || discountPercent < 15) {
+          if (!bestImage || dealPrice <= 0 || discountPercent < 10) {
             skippedIncomplete++;
             continue;
           }
@@ -450,12 +451,12 @@ async function runAutopilot(req: NextRequest) {
             primaryStore: rssStore,
             primaryUrl: item.productUrl,
             collections: [],
-            badge:
-              discountPercent >= 50
-                ? "Lowest Price"
-                : discountPercent >= 35
-                ? "Hot Deal"
-                : undefined,
+              badge:
+                discountPercent >= 50
+                  ? "Lowest Price"
+                  : discountPercent >= 35
+                  ? "Hot Deal"
+                  : undefined,
             status: "active",
             clicks: 0,
             reportCount: 0,
