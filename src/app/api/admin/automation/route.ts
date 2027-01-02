@@ -41,6 +41,12 @@ export async function GET() {
       ),
       cronSecretConfigured: Boolean(process.env.CRON_SECRET),
       mysqlConfigured: isMySqlConfigured(),
+      metaInstagramConfigured: Boolean(
+        process.env.META_ACCESS_TOKEN && process.env.META_IG_USER_ID
+      ),
+      metaFacebookConfigured: Boolean(
+        process.env.META_ACCESS_TOKEN && process.env.META_FB_PAGE_ID
+      ),
     },
     stats: {
       activeDeals,

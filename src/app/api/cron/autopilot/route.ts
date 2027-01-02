@@ -22,6 +22,15 @@ import {
   publishDealToTelegram,
   publishWeeklyRecapToTelegram,
 } from "@/lib/telegram";
+import {
+  FB_MAX_DAILY_POSTS,
+  IG_MAX_DAILY_POSTS,
+  countPostsLast24h,
+  getMetaConfig,
+  pickBestMetaCandidate,
+  publishDealToFacebookPage,
+  publishDealToInstagram,
+} from "@/lib/meta";
 import { isSafeHttpUrl } from "@/lib/validation";
 import { syncAutoCollections } from "@/lib/autoContent";
 import {
@@ -507,6 +516,39 @@ async function runAutopilot(req: NextRequest) {
     }
   }
 
+  // 3c) Optional Official Meta Graph API auto-posting (Facebook Page + Instagram Business)
+  let instagramPosted = false;
+  let facebookPosted = false;
+  const metaCfg = getMetaConfig();
+  if (!quietHours && metaCfg.accessToken) {
+    if (
+      metaCfg.igUserId &&
+      countPostsLast24h(db.deals, "instagramPostedAt") < IG_MAX_DAILY_POSTS
+    ) {
+      const igDeal = pickBestMetaCandidate(db.deals, "instagramPostedAt");
+      if (igDeal) {
+        const igRes = await publishDealToInstagram(igDeal);
+        if (igRes.ok) {
+          igDeal.instagramPostedAt = nowIso;
+          instagramPosted = true;
+        }
+      }
+    }
+    if (
+      metaCfg.fbPageId &&
+      countPostsLast24h(db.deals, "facebookPostedAt") < FB_MAX_DAILY_POSTS
+    ) {
+      const fbDeal = pickBestMetaCandidate(db.deals, "facebookPostedAt");
+      if (fbDeal) {
+        const fbRes = await publishDealToFacebookPage(fbDeal);
+        if (fbRes.ok) {
+          fbDeal.facebookPostedAt = nowIso;
+          facebookPosted = true;
+        }
+      }
+    }
+  }
+
   // 4) Self-heal any previously miscategorized deals (only when confident keyword match disagrees)
   let recategorizedCount = 0;
   for (const deal of db.deals) {
@@ -560,6 +602,8 @@ async function runAutopilot(req: NextRequest) {
     telegramSkippedLowQuality,
     telegramQuietHours: quietHours,
     weeklyRecapPosted,
+    instagramPosted,
+    facebookPosted,
     telegramDailyRemaining: Math.max(0, remainingDailyBudget - telegramPosted),
     expiredCount,
     removedCount,
