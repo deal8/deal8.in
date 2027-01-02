@@ -186,12 +186,9 @@ async function runAutopilot(req: NextRequest) {
           break;
         }
         collectedOffers.push(...pr.offers);
-        if (pr.offers.length < 50) {
-          reachedEnd = true;
-          break;
-        }
       }
 
+      // Only wrap back to page 1 when a truly empty page is returned (never on <50 offers!)
       nextPage = reachedEnd ? 1 : startPage + pagesScanned;
 
       // Prioritize major Indian stores (Amazon, Flipkart, Myntra, Ajio, Nykaa) before D2C
@@ -216,6 +213,7 @@ async function runAutopilot(req: NextRequest) {
         targetUrl: string;
         sourceUrl: string;
       }[] = [];
+      let skippedDuplicate = 0;
 
       for (const offer of collectedOffers) {
         const rawTitle = String(offer.title || "").trim();
@@ -228,6 +226,7 @@ async function runAutopilot(req: NextRequest) {
         }
         const normTarget = normalizeProductUrl(targetUrl);
         if (existingUrls.has(normTarget) || existingTitles.has(rawTitle.toLowerCase())) {
+          skippedDuplicate++;
           continue;
         }
         existingUrls.add(normTarget);
@@ -235,7 +234,13 @@ async function runAutopilot(req: NextRequest) {
         eligibleOffers.push({ offer, rawTitle, targetUrl, sourceUrl });
       }
 
-      if (cuelinksStatus === "ok") {
+      if (cuelinksStatus === "ok" && collectedOffers.length === 0) {
+        cuelinksStatus = `ok_empty_p${startPage}`;
+      } else if (cuelinksStatus === "ok" && eligibleOffers.length === 0 && skippedDuplicate > 0) {
+        cuelinksStatus = `ok_dupes_${skippedDuplicate}`;
+      }
+
+      if (cuelinksStatus.startsWith("ok") && eligibleOffers.length > 0) {
         // Fetch merchant pages in parallel batches with a hard 18s time budget
         // so Hostinger & cron-job.org never hit a 30s gateway timeout!
         for (let b = 0; b < eligibleOffers.length; b += OFFER_BATCH_SIZE) {
