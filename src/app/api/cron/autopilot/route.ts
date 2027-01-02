@@ -533,7 +533,7 @@ async function runAutopilot(req: NextRequest) {
       const nichePick = candidates.find((d) => {
         if (getNicheChannelKey(d.category) !== ch.key) return false;
         if (d.telegramPostedAt) return false;
-        if (!evaluateTelegramWorthiness(d).worthy) return false;
+        if (!evaluateTelegramWorthiness(d, { isNicheChannel: true }).worthy) return false;
         return !wasSimilarDealPostedRecently(d.title, db);
       });
       if (nichePick) {

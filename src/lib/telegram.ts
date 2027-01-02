@@ -114,7 +114,7 @@ export interface TelegramQualityCheck {
  */
 export function evaluateTelegramWorthiness(
   deal: Deal,
-  opts?: { allowAlreadyPosted?: boolean }
+  opts?: { allowAlreadyPosted?: boolean; isNicheChannel?: boolean }
 ): TelegramQualityCheck {
   if (deal.status !== "active") {
     return { worthy: false, reason: "Deal is not active." };
@@ -122,14 +122,15 @@ export function evaluateTelegramWorthiness(
   if (!opts?.allowAlreadyPosted && deal.telegramPostedAt) {
     return { worthy: false, reason: "Already posted to Telegram." };
   }
+  const minPrice = opts?.isNicheChannel ? 199 : TELEGRAM_MIN_PRICE_INR;
   if (
     !deal.dealPrice ||
-    deal.dealPrice < TELEGRAM_MIN_PRICE_INR ||
+    deal.dealPrice < minPrice ||
     deal.originalPrice <= deal.dealPrice
   ) {
     return {
       worthy: false,
-      reason: `Missing real discount or price below ₹${TELEGRAM_MIN_PRICE_INR}.`,
+      reason: `Missing real discount or price below ₹${minPrice}.`,
     };
   }
   if (!isRealProductImage(deal.imageUrl)) {
@@ -144,6 +145,21 @@ export function evaluateTelegramWorthiness(
 
   const dealScore = computeDealScore(deal).score;
   const demandScore = computeTelegramDemandScore(deal);
+
+  // Niche channels (especially Fitness/Gym) allow solid high-buying deals even with smaller discounts
+  if (opts?.isNicheChannel) {
+    const goodNicheDiscount = deal.discountPercent >= 25;
+    const solidNicheScore = dealScore >= 64 || demandScore >= 35;
+    if (goodNicheDiscount && solidNicheScore) {
+      return { worthy: true, demandScore };
+    }
+    return {
+      worthy: false,
+      demandScore,
+      reason: `Below niche channel bar (${deal.discountPercent}% off, score ${dealScore}/100, demand ${demandScore}/100).`,
+    };
+  }
+
   const highDiscount = deal.discountPercent >= TELEGRAM_MIN_DISCOUNT_PERCENT;
   const highScore = dealScore >= TELEGRAM_MIN_DEAL_SCORE;
   const strongBrandedDrop = deal.discountPercent >= 35 && demandScore >= 60;
