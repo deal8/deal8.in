@@ -487,6 +487,7 @@ async function runAutopilot(req: NextRequest) {
 
   let telegramPosted = 0;
   let telegramSkippedLowQuality = 0;
+  const nichePostedThisRun = new Set<string>();
 
   // Rank all unposted deals by HIGH DEMAND + Deal Score so hyped branded deals always win!
   const candidates = [
@@ -520,7 +521,11 @@ async function runAutopilot(req: NextRequest) {
       deal.telegramPostedAt = nowIso;
       recordTelegramPostedTitle(db, deal.title, nowIso);
       const nicheKey = getNicheChannelKey(deal.category);
-      if (nicheKey) recordChannelPost(db, nicheKey, nowIso);
+      if (nicheKey) {
+        deal.nichePostedAt = nowIso;
+        recordChannelPost(db, nicheKey, nowIso);
+        nichePostedThisRun.add(nicheKey);
+      }
       telegramPosted++;
     }
   }
@@ -529,17 +534,21 @@ async function runAutopilot(req: NextRequest) {
   if (!quietHours) {
     const nicheChannels = getConfiguredNicheChannels(db);
     for (const ch of nicheChannels) {
+      if (nichePostedThisRun.has(ch.key)) continue;
       if (ch.posted24h >= ch.cap) continue;
       const nichePick = candidates.find((d) => {
         if (getNicheChannelKey(d.category) !== ch.key) return false;
-        if (d.telegramPostedAt) return false;
+        if (d.telegramPostedAt || d.nichePostedAt) return false;
         if (!evaluateTelegramWorthiness(d, { isNicheChannel: true }).worthy) return false;
         return !wasSimilarDealPostedRecently(d.title, db);
       });
       if (nichePick) {
         const res = await publishDealToSingleChannel(nichePick, ch.chatId, db.settings);
         if (res.ok) {
+          nichePick.nichePostedAt = nowIso;
+          recordTelegramPostedTitle(db, nichePick.title, nowIso);
           recordChannelPost(db, ch.key, nowIso);
+          nichePostedThisRun.add(ch.key);
         }
       }
     }

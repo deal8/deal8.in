@@ -50,6 +50,7 @@ export interface Deal {
   clicks: number;
   reportCount: number;
   telegramPostedAt?: string;
+  nichePostedAt?: string;
   instagramPostedAt?: string;
   facebookPostedAt?: string;
   createdAt: string;
